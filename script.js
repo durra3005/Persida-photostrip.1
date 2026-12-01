@@ -242,6 +242,19 @@ function getSlots() {
   }));
 }
 
+function getFilter() {
+  const filters = {
+    none: "none",
+    soft: "brightness(1.05) saturate(0.85)",
+    warm: "sepia(0.25) saturate(1.2)",
+    bw: "grayscale(1)",
+    vintage: "sepia(0.35) contrast(0.9) saturate(0.8)"
+  };
+
+  return filters[template.photoFilter] || "none";
+}
+
+
 /* ---------- IMAGE HELPERS ---------- */
 
 function loadImage(dataUrl) {
