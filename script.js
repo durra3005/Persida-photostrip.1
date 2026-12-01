@@ -178,6 +178,8 @@ function applyTemplateControls() {
 function ensureSlots() {
   
 function ensureSlots() {
+  
+function ensureSlots() {
   if (!Array.isArray(template.slots)) {
     template.slots = [];
   }
@@ -186,9 +188,11 @@ function ensureSlots() {
 
   template.slots = Array.from(
     { length: template.photoCount },
-    (_, index) => oldSlots[index] || {
-      color: "#f3e6e9",
-      imageData: ""
+    (_, index) => {
+      return oldSlots[index] || {
+        color: "#f3e6e9",
+        imageData: ""
+      };
     }
   );
 
@@ -198,6 +202,7 @@ function ensureSlots() {
 
   slotImages.length = template.photoCount;
 }
+
 
 
 /* ---------- PHOTO SLOT POSITIONS ---------- */
