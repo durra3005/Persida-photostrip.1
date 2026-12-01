@@ -1259,12 +1259,17 @@ async function startPhotoSession() {
     await createFinalResults();
     openResult();
   } catch (error) {
-  console.error("PHOTO SESSION ERROR:", error);
+    console.error("PHOTO SESSION ERROR:", error);
 
-  $("cameraStatus").textContent =
-    "ERROR: " + (error?.message || String(error));
+    $("cameraStatus").textContent =
+      "ERROR: " + (error?.message || String(error));
 
-  $("captureBtn").disabled = false;
+    $("captureBtn").disabled = false;
+
+  } finally {
+    recording = false;
+    $("cameraCount").textContent = "";
+  }
 }
 
 /* ---------- STATIC FINAL IMAGE ---------- */
