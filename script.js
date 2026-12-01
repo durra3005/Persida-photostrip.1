@@ -1142,21 +1142,32 @@ function chooseRecorderMime() {
 }
 
 
+
 async function recordShortClip(seconds) {
-  if (!cameraStream || !window.MediaRecorder) return null;
+  if (!cameraStream || !window.MediaRecorder) {
+    return null;
+  }
 
   return new Promise(resolve => {
     let recorder;
+    let finished = false;
+
+    const finish = blob => {
+      if (finished) return;
+      finished = true;
+      resolve(blob);
+    };
 
     try {
       const mimeType = chooseRecorderMime();
+
       recorder = new MediaRecorder(
         cameraStream,
         mimeType ? { mimeType } : undefined
       );
     } catch (error) {
-      console.warn("Clip recording is unavailable.", error);
-      resolve(null);
+      console.warn("Live recording unavailable:", error);
+      finish(null);
       return;
     }
 
@@ -1168,24 +1179,32 @@ async function recordShortClip(seconds) {
       }
     };
 
-    recorder.onerror = () => resolve(null);
+    recorder.onerror = () => finish(null);
 
     recorder.onstop = () => {
       if (!chunks.length) {
-        resolve(null);
+        finish(null);
         return;
       }
 
-      resolve(new Blob(chunks, {
-        type: recorder.mimeType || "video/webm"
+      finish(new Blob(chunks, {
+        type: recorder.mimeType || mimeType || "video/mp4"
       }));
     };
 
-    recorder.start();
+    try {
+      recorder.start();
 
-    setTimeout(() => {
-      if (recorder.state !== "inactive") recorder.stop();
-    }, seconds * 1000);
+      setTimeout(() => {
+        if (recorder.state !== "inactive") {
+          recorder.stop();
+        }
+      }, seconds * 1000);
+
+    } catch (error) {
+      console.warn("Recording failed:", error);
+      finish(null);
+    }
   });
 }
 
