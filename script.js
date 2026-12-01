@@ -1048,8 +1048,34 @@ async function countdown(seconds) {
 
 /* ---------- CAPTURE STILL PHOTO ---------- */
 
-function captureStill() {
+
+async function captureStill() {
   const video = $("cameraVideo");
+
+  if (!video || !cameraStream) {
+    throw new Error("Camera stream is unavailable.");
+  }
+
+  if (video.readyState < 2) {
+    await new Promise((resolve, reject) => {
+      const timeout = setTimeout(
+        () => reject(new Error("Camera frame timeout.")),
+        5000
+      );
+
+      video.addEventListener("loadeddata", () => {
+        clearTimeout(timeout);
+        resolve();
+      }, { once: true });
+    });
+  }
+
+  const sourceWidth = video.videoWidth;
+  const sourceHeight = video.videoHeight;
+
+  if (!sourceWidth || !sourceHeight) {
+    throw new Error("Camera frame is empty.");
+  }
 
   const canvas = document.createElement("canvas");
   canvas.width = 1080;
@@ -1057,23 +1083,43 @@ function captureStill() {
 
   const ctx = canvas.getContext("2d");
 
-  // Front camera preview is mirrored, so captured photo is mirrored too.
+  const scale = Math.max(
+    canvas.width / sourceWidth,
+    canvas.height / sourceHeight
+  );
+
+  const sw = canvas.width / scale;
+  const sh = canvas.height / scale;
+  const sx = (sourceWidth - sw) / 2;
+  const sy = (sourceHeight - sh) / 2;
+
   ctx.translate(canvas.width, 0);
   ctx.scale(-1, 1);
-  coverImage(ctx, video, 0, 0, canvas.width, canvas.height);
 
-  return new Promise(resolve => {
-    canvas.toBlob(blob => {
-      if (!blob) {
-        resolve(null);
-        return;
-      }
+  ctx.drawImage(
+    video,
+    sx, sy, sw, sh,
+    0, 0, canvas.width, canvas.height
+  );
 
-      const image = new Image();
-      image.onload = () => resolve(image);
-      image.src = URL.createObjectURL(blob);
+  const blob = await new Promise((resolve, reject) => {
+    canvas.toBlob(result => {
+      if (result) resolve(result);
+      else reject(new Error("Photo creation failed."));
     }, "image/jpeg", 0.92);
   });
+
+  const url = URL.createObjectURL(blob);
+  const image = new Image();
+
+  await new Promise((resolve, reject) => {
+    image.onload = resolve;
+    image.onerror = reject;
+    image.src = url;
+  });
+
+  URL.revokeObjectURL(url);
+  return image;
 }
 
 /* ---------- RECORD A SHORT CLIP FOR EACH PHOTO ---------- */
