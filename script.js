@@ -1617,4 +1617,4 @@ async function initialise() {
 }
 
 document.addEventListener("DOMContentLoaded", initialise);
-document.addEventListener("DOMContentLoaded",async()=>{bindEvents();defaultTemplate=getSavedTemplate("persida12_default_template")||clone(ORIGINAL_TEMPLATE);await waitForFonts();console.log("PERSIDA 12 Photobooth ready")});});
+document.addEventListener("DOMContentLoaded",async()=>{bindEvents();defaultTemplate=getSavedTemplate("persida12_default_template")||clone(ORIGINAL_TEMPLATE);await waitForFonts();console.log("PERSIDA 12 Photobooth ready")});});document.addEventListener("DOMContentLoaded",async()=>{bindEvents();defaultTemplate=getSavedTemplate("persida12_default_template")||clone(ORIGINAL_TEMPLATE);await waitForFonts();console.log("PERSIDA 12 Photobooth ready")});});
