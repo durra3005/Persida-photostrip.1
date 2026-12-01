@@ -41,6 +41,7 @@ let dragOffset = { x: 0, y: 0 };
 let backdropImage = null;
 let slotImages = [];
 let elementImages = [];
+let selectedTextIndex = -1;
 
 /* ---------- DEFAULT DESIGN ---------- */
 
