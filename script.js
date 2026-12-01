@@ -1584,19 +1584,27 @@ function retakePhotos() {
 /* ---------- INITIALISE BUTTONS ---------- */
 
 function bindNavigation() {
-  $("openCameraBtn").addEventListener("click", openCamera);
-  $("openStudioBtn").addEventListener("click", openStudio);
+  const buttons = {
+    openCameraBtn: openCamera,
+    openStudioBtn: openStudio,
+    studioBackBtn: openHome,
+    cameraBackBtn: openHome,
+    captureBtn: startPhotoSession,
+    downloadStaticBtn: downloadStatic,
+    downloadLiveBtn: downloadLive,
+    uploadBtn: uploadToGallery,
+    retakeBtn: retakePhotos
+  };
 
-  $("studioBackBtn").addEventListener("click", openHome);
-  $("cameraBackBtn").addEventListener("click", openHome);
+  Object.entries(buttons).forEach(([id, action]) => {
+    const button = $(id);
 
-  $("captureBtn").addEventListener("click", startPhotoSession);
-
-  $("downloadStaticBtn").addEventListener("click", downloadStatic);
-  $("downloadLiveBtn").addEventListener("click", downloadLive);
-
-  $("uploadBtn").addEventListener("click", uploadToGallery);
-  $("retakeBtn").addEventListener("click", retakePhotos);
+    if (button) {
+      button.addEventListener("click", action);
+    } else {
+      console.warn("Button not found:", id);
+    }
+  });
 }
 
 /* ---------- START APP ---------- */
