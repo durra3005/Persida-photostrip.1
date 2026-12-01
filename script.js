@@ -180,6 +180,7 @@ function ensureSlots() {
   
 function ensureSlots() {
   
+
 function ensureSlots() {
   if (!Array.isArray(template.slots)) {
     template.slots = [];
@@ -203,6 +204,24 @@ function ensureSlots() {
 
   slotImages.length = template.photoCount;
 }
+
+function loadSlotImages() {
+  slotImages = template.slots.map(() => null);
+
+  template.slots.forEach((slot, index) => {
+    if (slot.imageData) {
+      const image = new Image();
+
+      image.onload = () => {
+        slotImages[index] = image;
+        renderStudio();
+      };
+
+      image.src = slot.imageData;
+    }
+  });
+}
+
 
 
 
