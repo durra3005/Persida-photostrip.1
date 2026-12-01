@@ -1,142 +1,257 @@
 
 /* =========================================================
    PERSIDA 12 PHOTOBOOTH
-   COMPLETE JAVASCRIPT
-========================================================= */
+   Matched to the supplied index.html
+   ========================================================= */
 
-/* PASTE YOUR GOOGLE APPS SCRIPT WEB APP URL HERE */
-const APPS_SCRIPT_URL = "PASTE_YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL_HERE";
+/* ---------- CONFIGURATION ---------- */
 
-const W = 600;
-const H = 1800;
+// Masukkan URL Google Apps Script Web App awak di sini.
+// QR upload tidak akan berfungsi sehingga URL backend sebenar dimasukkan.
+const APPS_SCRIPT_URL = "PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE";
+
 const OUTPUT_W = 1080;
 const OUTPUT_H = 1920;
-const FINAL_STRIP_SCALE = 0.76;
+const STRIP_W = 600;
+const STRIP_H = 1800;
+const CAPTURE_SECONDS = 3;
+const LIVE_VIDEO_SECONDS = 5;
 
-const $ = id => document.getElementById(id);
+const $ = (id) => document.getElementById(id);
 
-const ORIGINAL_TEMPLATE = {
-  photoCount: 3,
-  layoutStyle: "classic",
-  stripBackground: "#fffaf5",
-  photoFilter: "none",
-  frameStyle: "solid",
-  frameShape: "rounded",
-  frameColor: "#ffffff",
-  frameWidth: 6,
-  frameRadius: 12,
-
-  backdropColor: "#f7dce5",
-  backdropColor2: "#fff4f5",
-  backdropStyle: "polkadot",
-  backdropImage: null,
-
-  slots: [],
-  footer: [
-    "PERSIDA",
-    "appreciation night with Persida 12",
-    "17.11.2026"
-  ],
-
-  texts: [],
-  elements: []
+const pages = {
+  home: $("homePage"),
+  studio: $("studioPage"),
+  camera: $("cameraPage"),
+  result: $("resultPage")
 };
 
-let defaultTemplate = normaliseTemplate(ORIGINAL_TEMPLATE);
-let workingTemplate = normaliseTemplate(ORIGINAL_TEMPLATE);
-let activeSessionTemplate = normaliseTemplate(ORIGINAL_TEMPLATE);
+let currentPage = "home";
+let cameraStream = null;
+let capturedPhotos = [];
+let capturedClips = [];
+let finalImageBlob = null;
+let finalImageUrl = "";
+let liveVideoBlob = null;
+let liveVideoUrl = "";
+let recording = false;
+let template = null;
+let selectedDragItem = null;
+let dragOffset = { x: 0, y: 0 };
+let backdropImage = null;
+let slotImages = [];
+let elementImages = [];
 
-let photos = [];
-let liveClips = [];
-let stream = null;
+/* ---------- DEFAULT DESIGN ---------- */
 
-let staticBlob = null;
-let liveBlob = null;
-let staticURL = null;
-let liveURL = null;
+function createDefaultTemplate() {
+  return {
+    photoCount: 3,
+    layoutStyle: "classic",
+    stripColor: "#fffaf5",
+    photoFilter: "none",
+    frameStyle: "solid",
+    frameColor: "#ffffff",
+    frameWidth: 6,
+    frameRadius: 12,
 
-let loadedImages = new Map();
+    backdropColor: "#f7dce5",
+    backdropColor2: "#fff4f5",
+    backdropStyle: "polkadot",
+    backdropData: "",
 
-let draggingElement = -1;
-let draggingText = -1;
-let elementCounter = 0;
-let textCounter = 0;
-let captureBusy = false;
+    zoom: 70,
 
-/* =========================================================
-   BASIC HELPERS
-========================================================= */
+    footer1: "PERSIDA",
+    footer2: "appreciation night with Persida 12",
+    footer3: "17.11.2026",
 
-function clone(obj) {
-  return JSON.parse(JSON.stringify(obj));
-}
-
-function wait(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
-}
-
-function normaliseTemplate(source) {
-  const t = {
-    ...clone(ORIGINAL_TEMPLATE),
-    ...(source || {})
+    texts: [],
+    stickers: [],
+    slots: []
   };
-
-  t.photoCount = Number(t.photoCount) === 4 ? 4 : 3;
-  t.layoutStyle = t.layoutStyle || "classic";
-  t.slots = Array.isArray(t.slots) ? t.slots : [];
-  t.texts = Array.isArray(t.texts) ? t.texts : [];
-  t.elements = Array.isArray(t.elements) ? t.elements : [];
-  t.footer = Array.isArray(t.footer)
-    ? t.footer
-    : clone(ORIGINAL_TEMPLATE.footer);
-
-  return t;
 }
 
-function showPage(id) {
-  ["homePage", "studioPage", "cameraPage", "resultPage"].forEach(page => {
-    $(page).classList.toggle("hidden", page !== id);
+function clone(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+/* ---------- PAGE NAVIGATION ---------- */
+
+function showPage(pageName) {
+  Object.values(pages).forEach(page => {
+    if (page) page.classList.add("hidden");
   });
 
-  window.scrollTo(0, 0);
+  if (pages[pageName]) {
+    pages[pageName].classList.remove("hidden");
+    currentPage = pageName;
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 }
 
-function goHome() {
+function openHome() {
   stopCamera();
-  showPage("homePage");
+  showPage("home");
 }
 
-function waitForFonts() {
-  return document.fonts?.ready || Promise.resolve();
+async function openCamera() {
+  showPage("camera");
+
+  $("cameraStatus").textContent = "Preparing your camera...";
+  $("captureBtn").disabled = true;
+  $("captureBtn").textContent = "START PHOTO SESSION";
+
+  capturedPhotos = [];
+  capturedClips = [];
+  recording = false;
+
+  try {
+    await startCamera();
+  } catch (error) {
+    console.error(error);
+    $("cameraStatus").textContent =
+      "Camera cannot be opened. Please allow camera access and use HTTPS.";
+  }
 }
 
-function loadImage(src) {
-  return new Promise(resolve => {
-    if (!src) return resolve(null);
+function openStudio() {
+  showPage("studio");
+  renderStudio();
+}
 
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = src;
+function openResult() {
+  showPage("result");
+}
+
+/* ---------- TEMPLATE CONTROLS ---------- */
+
+function readStudioControls() {
+  template.photoCount = Number($("photoCount").value || 3);
+  template.layoutStyle = $("layoutStyle").value;
+  template.stripColor = $("stripColor").value;
+  template.photoFilter = $("photoFilter").value;
+
+  template.frameStyle = $("frameStyle").value;
+  template.frameColor = $("frameColor").value;
+  template.frameWidth = Number($("frameWidth").value);
+  template.frameRadius = Number($("frameRadius").value);
+
+  template.backdropColor = $("backdropColor").value;
+  template.backdropColor2 = $("backdropColor2").value;
+  template.backdropStyle = $("backdropStyle").value;
+
+  template.zoom = Number($("zoomSlider").value);
+
+  template.footer1 = $("footer1").value;
+  template.footer2 = $("footer2").value;
+  template.footer3 = $("footer3").value;
+
+  ensureSlots();
+}
+
+function applyTemplateControls() {
+  $("photoCount").value = template.photoCount;
+  $("layoutStyle").value = template.layoutStyle;
+  $("stripColor").value = template.stripColor;
+  $("photoFilter").value = template.photoFilter;
+
+  $("frameStyle").value = template.frameStyle;
+  $("frameColor").value = template.frameColor;
+  $("frameWidth").value = template.frameWidth;
+  $("frameRadius").value = template.frameRadius;
+
+  $("backdropColor").value = template.backdropColor;
+  $("backdropColor2").value = template.backdropColor2;
+  $("backdropStyle").value = template.backdropStyle;
+
+  $("zoomSlider").value = template.zoom;
+  $("zoomLabel").textContent = template.zoom + "%";
+
+  $("footer1").value = template.footer1;
+  $("footer2").value = template.footer2;
+  $("footer3").value = template.footer3;
+
+  loadBackdropFromTemplate();
+}
+
+function ensureSlots() {
+  if (!Array.isArray(template.slots)) template.slots = [];
+
+  const oldSlots = template.slots.slice();
+
+  template.slots = Array.from(
+    { length: template.photoCount },
+    (_, index) => {
+      return oldSlots[index] || {
+        color: "#f3e6e9",
+        imageData: ""
+      };
+    }
+  );
+
+  slotImages = template.slots.map(slot => null);
+
+  template.slots.forEach((slot, index) => {
+    if (slot.imageData) {
+      const image = new Image();
+      image.onload = () => {
+        slotImages[index] = image;
+        renderStudio();
+      };
+      image.src = slot.imageData;
+    }
   });
 }
 
-async function preloadElementImages(t) {
-  const sources = [
-    ...(t.elements || []).map(el => el.image),
-    ...(t.slots || []).map(slot => slot.image),
-    t.backdropImage
-  ].filter(Boolean);
+/* ---------- PHOTO SLOT POSITIONS ---------- */
 
-  await Promise.all(sources.map(async src => {
-    if (loadedImages.has(src)) return;
+function getSlots() {
+  const count = template.photoCount;
+  const top = 65;
+  const bottom = 1370;
+  const gap = template.layoutStyle === "compact" ? 16 : 28;
 
-    const img = await loadImage(src);
-    if (img) loadedImages.set(src, img);
+  let height = (bottom - top - gap * (count - 1)) / count;
+  let width = 480;
+  let x = 60;
+
+  if (template.layoutStyle === "wide") {
+    width = 510;
+    x = 45;
+    height = (bottom - top - 18 * (count - 1)) / count;
+  }
+
+  if (template.layoutStyle === "compact") {
+    height = (bottom - top - 16 * (count - 1)) / count;
+  }
+
+  if (template.layoutStyle === "polaroid") {
+    width = 470;
+    x = 65;
+    height = (bottom - top - 30 * (count - 1)) / count;
+  }
+
+  return Array.from({ length: count }, (_, index) => ({
+    x,
+    y: top + index * (height + gap),
+    w: width,
+    h: height
   }));
 }
 
-function readFileData(file) {
+/* ---------- IMAGE HELPERS ---------- */
+
+function loadImage(dataUrl) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = reject;
+    image.src = dataUrl;
+  });
+}
+
+function fileToDataURL(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result);
@@ -145,971 +260,778 @@ function readFileData(file) {
   });
 }
 
-function canvasToBlob(canvas, type = "image/png") {
-  return new Promise(resolve => canvas.toBlob(resolve, type));
-}
-
-function drawImageCover(ctx, img, x, y, w, h) {
-  if (!img) return;
-
-  const scale = Math.max(w / img.width, h / img.height);
-  const sw = w / scale;
-  const sh = h / scale;
-  const sx = (img.width - sw) / 2;
-  const sy = (img.height - sh) / 2;
-
-  ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
-}
-
-function roundedPath(ctx, x, y, w, h, r) {
-  r = Math.max(0, Math.min(r, w / 2, h / 2));
+function roundedRectPath(ctx, x, y, w, h, radius) {
+  const r = Math.max(0, Math.min(radius, w / 2, h / 2));
 
   ctx.beginPath();
   ctx.moveTo(x + r, y);
-  ctx.lineTo(x + w - r, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-  ctx.lineTo(x + w, y + h - r);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  ctx.lineTo(x + r, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
   ctx.closePath();
 }
 
-function framePath(ctx, x, y, w, h, t) {
-  const shape = t.frameShape || "rounded";
-  const r = Number(t.frameRadius) || 0;
+function coverImage(ctx, image, x, y, w, h) {
+  const scale = Math.max(w / image.width, h / image.height);
+  const sw = w / scale;
+  const sh = h / scale;
+  const sx = (image.width - sw) / 2;
+  const sy = (image.height - sh) / 2;
 
-  ctx.beginPath();
-
-  if (shape === "oval") {
-    ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
-  } else if (shape === "arch") {
-    ctx.moveTo(x, y + h);
-    ctx.lineTo(x, y + w / 2);
-    ctx.arc(x + w / 2, y + w / 2, w / 2, Math.PI, 0);
-    ctx.lineTo(x + w, y + h);
-    ctx.closePath();
-  } else if (shape === "square") {
-    ctx.rect(x, y, w, h);
-  } else {
-    roundedPath(ctx, x, y, w, h, r);
-  }
+  ctx.drawImage(image, sx, sy, sw, sh, x, y, w, h);
 }
 
-function photoFilterValue(filter) {
-  switch (filter) {
-    case "soft": return "brightness(1.05) saturate(.82)";
-    case "warm": return "sepia(.22) saturate(1.2)";
+function getFilter() {
+  switch (template.photoFilter) {
+    case "soft": return "brightness(1.08) saturate(.85)";
+    case "warm": return "sepia(.18) saturate(1.15)";
     case "bw": return "grayscale(1)";
     case "vintage": return "sepia(.35) contrast(.9) saturate(.8)";
     default: return "none";
   }
 }
 
-/* =========================================================
-   PHOTO SLOT POSITIONS
-========================================================= */
+/* ---------- BACKDROP DRAWING ---------- */
 
-function getSlots(t) {
-  const count = t.photoCount;
-  const layout = t.layoutStyle || "classic";
-
-  const settings = {
-    classic: { top: 65, gap: 35 },
-    compact: { top: 65, gap: 20 },
-    wide: { top: 45, gap: 25 },
-    polaroid: { top: 55, gap: 35 },
-    film: { top: 65, gap: 25 }
-  };
-
-  const config = settings[layout] || settings.classic;
-  const bottom = 1400;
-  const available = bottom - config.top - config.gap * (count - 1);
-  const defaultHeight = available / count;
-
-  return Array.from({ length: count }, (_, i) => {
-    const saved = t.slots?.[i] || {};
-
-    return {
-      x: Number(saved.x ?? 60),
-      y: Number(saved.y ?? config.top + i * (defaultHeight + config.gap)),
-      w: Number(saved.w ?? 480),
-      h: Number(saved.h ?? defaultHeight),
-      color: saved.color || null,
-      image: saved.image || null
-    };
-  });
-}
-
-/* =========================================================
-   DRAW PHOTOS AND FRAMES
-========================================================= */
-
-function drawPhoto(ctx, photo, slot, t, index, videoList = []) {
-  if (!slot) return;
-
-  const { x, y, w, h } = slot;
-  const border = Math.max(0, Number(t.frameWidth) || 0);
-
-  ctx.save();
-
-  if (t.frameStyle !== "none" && border > 0) {
-    ctx.fillStyle = t.frameColor || "#ffffff";
-
-    const extra = t.frameStyle === "polaroid" ? 24 : 0;
-
-    ctx.fillRect(
-      x - border,
-      y - border,
-      w + border * 2,
-      h + border * 2 + extra
-    );
+function drawBackdrop(ctx, width, height) {
+  if (backdropImage) {
+    coverImage(ctx, backdropImage, 0, 0, width, height);
+    return;
   }
 
-  const inset = t.frameStyle === "polaroid" ? 8 : border;
-  const px = x + inset;
-  const py = y + inset;
-  const pw = w - inset * 2;
-  const ph = h - inset * 2;
-
-  framePath(ctx, px, py, pw, ph, t);
-  ctx.save();
-  ctx.clip();
-
-  ctx.filter = photoFilterValue(t.photoFilter);
-
-  const uploaded = slot.image ? loadedImages.get(slot.image) : null;
-  const video = videoList[index];
-
-  if (video && video.readyState >= 2 && !slot.image && !slot.color) {
-    drawImageCover(ctx, video, px, py, pw, ph);
-  } else if (uploaded) {
-    drawImageCover(ctx, uploaded, px, py, pw, ph);
-  } else if (slot.color) {
-    ctx.fillStyle = slot.color;
-    ctx.fillRect(px, py, pw, ph);
-  } else if (photo) {
-    drawImageCover(ctx, photo, px, py, pw, ph);
-  } else {
-    ctx.fillStyle = "#eadce0";
-    ctx.fillRect(px, py, pw, ph);
+  if (template.backdropStyle === "gradient") {
+    const gradient = ctx.createLinearGradient(0, 0, width, height);
+    gradient.addColorStop(0, template.backdropColor);
+    gradient.addColorStop(1, template.backdropColor2);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, width, height);
+    return;
   }
 
-  ctx.restore();
+  ctx.fillStyle = template.backdropColor;
+  ctx.fillRect(0, 0, width, height);
 
-  if (t.frameStyle === "double") {
-    ctx.strokeStyle = t.frameColor;
-    ctx.lineWidth = Math.max(2, border / 2);
-    framePath(ctx, x - 3, y - 3, w + 6, h + 6, t);
-    ctx.stroke();
-  }
+  if (template.backdropStyle === "polkadot") {
+    ctx.fillStyle = template.backdropColor2;
 
-  if (t.frameStyle === "dashed") {
-    ctx.strokeStyle = t.frameColor;
-    ctx.lineWidth = Math.max(2, border);
-    ctx.setLineDash([14, 10]);
-    framePath(ctx, x, y, w, h, t);
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
+    const dotGap = width / 18;
+    const dotRadius = width / 180;
 
-  ctx.restore();
-}
-
-function drawStrip(ctx, t, photoList = photos, videoList = []) {
-  ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = t.stripBackground || "#fffaf5";
-  ctx.fillRect(0, 0, W, H);
-
-  const slots = getSlots(t);
-
-  slots.forEach((slot, i) => {
-    drawPhoto(ctx, photoList[i], slot, t, i, videoList);
-  });
-
-  (t.texts || []).forEach(item => {
-    ctx.save();
-    ctx.font = `${item.weight || "normal"} ${item.size || 42}px "${item.font || "Georgia"}"`;
-    ctx.fillStyle = item.color || "#9b657a";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(item.text || "", item.x, item.y);
-    ctx.restore();
-  });
-
-  (t.elements || []).forEach(el => {
-    ctx.save();
-
-    if (el.image) {
-      const img = loadedImages.get(el.image);
-
-      if (img) {
-        const w = el.w || el.size || 70;
-        const h = el.h || el.size || 70;
-        ctx.drawImage(img, el.x - w / 2, el.y - h / 2, w, h);
+    for (let y = dotGap / 2; y < height; y += dotGap) {
+      for (let x = dotGap / 2; x < width; x += dotGap) {
+        ctx.beginPath();
+        ctx.arc(x, y, dotRadius, 0, Math.PI * 2);
+        ctx.fill();
       }
-    } else {
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.font = `${el.size || 65}px serif`;
-      ctx.fillText(el.symbol || "♡", el.x, el.y);
     }
-
-    ctx.restore();
-  });
+  }
 }
 
-function drawFooter(ctx, t) {
-  const lines = t.footer || [];
+async function loadBackdropFromTemplate() {
+  backdropImage = null;
 
-  ctx.save();
-  ctx.textAlign = "center";
-  ctx.fillStyle = "#9b7180";
+  if (!template.backdropData) {
+    renderStageBackground();
+    return;
+  }
 
-  ctx.font = "bold 34px Georgia";
-  ctx.fillText(lines[0] || "", W / 2, 1510);
+  try {
+    backdropImage = await loadImage(template.backdropData);
+  } catch (error) {
+    console.warn("Backdrop image could not be loaded.", error);
+  }
 
-  ctx.font = "22px Georgia";
-  ctx.fillText(lines[1] || "", W / 2, 1555);
-
-  ctx.font = "24px Georgia";
-  ctx.fillText(lines[2] || "", W / 2, 1600);
-
-  ctx.restore();
+  renderStageBackground();
 }
 
-/* =========================================================
-   DESIGN STUDIO
-========================================================= */
-
-function renderStudio() {
+function renderStageBackground() {
   const stage = $("stagePreview");
-  const t = workingTemplate;
+  if (!stage) return;
 
-  if (t.backdropImage) {
-    stage.style.backgroundImage = `url("${t.backdropImage}")`;
+  if (backdropImage) {
+    stage.style.backgroundImage = `url("${template.backdropData}")`;
     stage.style.backgroundSize = "cover";
     stage.style.backgroundPosition = "center";
   } else {
     stage.style.backgroundImage = "none";
 
-    if (t.backdropStyle === "gradient") {
+    if (template.backdropStyle === "gradient") {
       stage.style.background =
-        `linear-gradient(135deg, ${t.backdropColor}, ${t.backdropColor2})`;
-    } else if (t.backdropStyle === "polkadot") {
-      stage.style.backgroundColor = t.backdropColor;
-      stage.style.backgroundImage =
-        `radial-gradient(${t.backdropColor2} 2px, transparent 2px)`;
-      stage.style.backgroundSize = "22px 22px";
+        `linear-gradient(135deg, ${template.backdropColor}, ${template.backdropColor2})`;
     } else {
-      stage.style.background = t.backdropColor;
+      stage.style.background = template.backdropColor;
+    }
+
+    if (template.backdropStyle === "polkadot") {
+      stage.style.backgroundImage =
+        `radial-gradient(${template.backdropColor2} 1.5px, transparent 1.5px)`;
+      stage.style.backgroundSize = "18px 18px";
     }
   }
+
+  const strip = $("studioStrip");
+  strip.style.height = template.zoom + "%";
+  $("zoomLabel").textContent = template.zoom + "%";
+}
+
+/* ---------- STRIP DRAWING ---------- */
+
+function drawFrame(ctx, slot) {
+  const radius = template.frameRadius;
+  const width = template.frameWidth;
+
+  if (template.frameStyle === "none" || width <= 0) return;
+
+  ctx.save();
+  ctx.strokeStyle = template.frameColor;
+  ctx.lineWidth = width;
+
+  if (template.frameStyle === "dashed") {
+    ctx.setLineDash([14, 9]);
+  }
+
+  if (template.frameStyle === "double") {
+    roundedRectPath(
+      ctx,
+      slot.x - width,
+      slot.y - width,
+      slot.w + width * 2,
+      slot.h + width * 2,
+      radius
+    );
+    ctx.stroke();
+
+    roundedRectPath(
+      ctx,
+      slot.x + width,
+      slot.y + width,
+      slot.w - width * 2,
+      slot.h - width * 2,
+      radius
+    );
+    ctx.stroke();
+  } else {
+    roundedRectPath(
+      ctx,
+      slot.x - width / 2,
+      slot.y - width / 2,
+      slot.w + width,
+      slot.h + width,
+      radius
+    );
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function drawPhotoInSlot(ctx, slot, index, sourcePhotos = capturedPhotos) {
+  const slotData = template.slots[index] || {};
+  const uploadedImage = slotImages[index];
+
+  ctx.save();
+
+  roundedRectPath(ctx, slot.x, slot.y, slot.w, slot.h, template.frameRadius);
+  ctx.clip();
+
+  ctx.fillStyle = slotData.color || "#f3e6e9";
+  ctx.fillRect(slot.x, slot.y, slot.w, slot.h);
+
+  let photo = uploadedImage;
+
+  if (!photo && sourcePhotos[index]) {
+    photo = sourcePhotos[index];
+  }
+
+  if (photo) {
+    ctx.filter = getFilter();
+    coverImage(ctx, photo, slot.x, slot.y, slot.w, slot.h);
+    ctx.filter = "none";
+  }
+
+  ctx.restore();
+  drawFrame(ctx, slot);
+
+  if (template.layoutStyle === "polaroid") {
+    ctx.save();
+    ctx.fillStyle = "#fffdfb";
+    ctx.fillRect(slot.x, slot.y + slot.h - 24, slot.w, 24);
+    ctx.restore();
+  }
+}
+
+function drawStrip(ctx, sourcePhotos = capturedPhotos) {
+  ctx.fillStyle = template.stripColor;
+  ctx.fillRect(0, 0, STRIP_W, STRIP_H);
+
+  const slots = getSlots();
+
+  slots.forEach((slot, index) => {
+    drawPhotoInSlot(ctx, slot, index, sourcePhotos);
+  });
+
+  // Footer
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#8f6a78";
+
+  ctx.font = "bold 34px Georgia";
+  ctx.fillText(template.footer1 || "PERSIDA", STRIP_W / 2, 1490);
+
+  ctx.font = "22px Georgia";
+  ctx.fillText(template.footer2 || "", STRIP_W / 2, 1540);
+
+  ctx.font = "20px Georgia";
+  ctx.fillText(template.footer3 || "", STRIP_W / 2, 1590);
+
+  ctx.restore();
+
+  // Custom text
+  (template.texts || []).forEach(item => {
+    ctx.save();
+    ctx.fillStyle = item.color || "#9b657a";
+    ctx.textAlign = "center";
+    ctx.font = `${item.size || 42}px "${item.font || "Georgia"}"`;
+    ctx.fillText(item.text, item.x, item.y);
+    ctx.restore();
+  });
+
+  // Stickers / decorations
+  (template.stickers || []).forEach((item, index) => {
+    ctx.save();
+
+    if (elementImages[index]) {
+      ctx.drawImage(
+        elementImages[index],
+        item.x - item.size / 2,
+        item.y - item.size / 2,
+        item.size,
+        item.size
+      );
+    } else {
+      ctx.font = `${item.size || 48}px Arial`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(item.emoji || "♡", item.x, item.y);
+    }
+
+    ctx.restore();
+  });
+}
+
+function drawFinalComposition(ctx, sourcePhotos = capturedPhotos) {
+  drawBackdrop(ctx, OUTPUT_W, OUTPUT_H);
+
+  const stripHeight = OUTPUT_H * (template.zoom / 100) * 0.82;
+  const stripWidth = stripHeight / 3;
+
+  const x = (OUTPUT_W - stripWidth) / 2;
+  const y = (OUTPUT_H - stripHeight) / 2;
+
+  const stripCanvas = document.createElement("canvas");
+  stripCanvas.width = STRIP_W;
+  stripCanvas.height = STRIP_H;
+
+  const stripCtx = stripCanvas.getContext("2d");
+  drawStrip(stripCtx, sourcePhotos);
+
+  ctx.save();
+  ctx.shadowColor = "#00000035";
+  ctx.shadowBlur = 24;
+  ctx.shadowOffsetY = 8;
+  ctx.drawImage(stripCanvas, x, y, stripWidth, stripHeight);
+  ctx.restore();
+}
+
+/* ---------- STUDIO PREVIEW ---------- */
+
+function renderStudio() {
+  if (!template) return;
+
+  readStudioControls();
+  renderStageBackground();
 
   const canvas = $("studioStrip");
   const ctx = canvas.getContext("2d");
 
-  preloadElementImages(t).then(async () => {
-    await waitForFonts();
-    drawStrip(ctx, t);
-    drawFooter(ctx, t);
-  });
+  ctx.clearRect(0, 0, STRIP_W, STRIP_H);
+  drawStrip(ctx, capturedPhotos);
+
+  renderSlotEditors();
+  renderTextEditors();
+  renderElementEditors();
 }
 
-function openStudio() {
-  workingTemplate = normaliseTemplate(defaultTemplate);
+function renderSlotEditors() {
+  const container = $("slotEditors");
+  container.innerHTML = "";
 
-  loadStudioControls();
-  buildSlotEditors();
-  buildTextEditors();
-  buildElementEditors();
+  for (let i = 0; i < template.photoCount; i++) {
+    const slot = template.slots[i];
 
-  showPage("studioPage");
-  renderStudio();
-}
+    const editor = document.createElement("div");
+    editor.className = "slot-editor";
 
-function loadStudioControls() {
-  const t = workingTemplate;
-
-  $("photoCount").value = t.photoCount;
-  $("layoutStyle").value = t.layoutStyle;
-  $("stripColor").value = t.stripBackground;
-  $("photoFilter").value = t.photoFilter;
-  $("frameStyle").value = t.frameStyle;
-  $("frameColor").value = t.frameColor;
-  $("frameWidth").value = t.frameWidth;
-  $("frameRadius").value = t.frameRadius;
-
-  $("backdropColor").value = t.backdropColor;
-  $("backdropColor2").value = t.backdropColor2;
-  $("backdropStyle").value = t.backdropStyle;
-
-  $("footer1").value = t.footer[0] || "";
-  $("footer2").value = t.footer[1] || "";
-  $("footer3").value = t.footer[2] || "";
-
-  $("zoomSlider").value = 70;
-  $("zoomLabel").textContent = "70%";
-  updateZoom(70);
-}
-
-function updateTemplate(key, value) {
-  workingTemplate[key] = value;
-  renderStudio();
-}
-
-function changePhotoCount(value) {
-  workingTemplate.photoCount = Number(value) === 4 ? 4 : 3;
-  workingTemplate.slots = [];
-
-  buildSlotEditors();
-  renderStudio();
-}
-
-function changeLayout(value) {
-  workingTemplate.layoutStyle = value;
-  workingTemplate.slots = [];
-
-  buildSlotEditors();
-  renderStudio();
-}
-
-function updateFooter() {
-  workingTemplate.footer = [
-    $("footer1").value,
-    $("footer2").value,
-    $("footer3").value
-  ];
-
-  renderStudio();
-}
-
-function updateZoom(value) {
-  $("studioStrip").style.height = value + "%";
-  $("zoomLabel").textContent = value + "%";
-}
-
-function useForSession() {
-  try {
-    localStorage.setItem(
-      "persida12_next_session_template",
-      JSON.stringify(workingTemplate)
-    );
-
-    alert("Design saved for the next photo session!");
-  } catch (error) {
-    alert("Unable to save. Try using smaller images.");
-  }
-}
-
-function saveDefault() {
-  try {
-    localStorage.setItem(
-      "persida12_default_template",
-      JSON.stringify(workingTemplate)
-    );
-
-    defaultTemplate = normaliseTemplate(workingTemplate);
-    alert("Your design has been saved as the default template!");
-  } catch (error) {
-    alert("Unable to save. Try using smaller images.");
-  }
-}
-
-function getPendingTemplate() {
-  try {
-    const raw = localStorage.getItem("persida12_next_session_template");
-    return raw ? JSON.parse(raw) : null;
-  } catch (error) {
-    return null;
-  }
-}
-
-/* =========================================================
-   INDIVIDUAL SLOT EDITORS
-========================================================= */
-
-function buildSlotEditors() {
-  const box = $("slotEditors");
-  box.innerHTML = "";
-
-  const slots = getSlots(workingTemplate);
-
-  slots.forEach((slot, i) => {
-    const div = document.createElement("div");
-    div.className = "slot-editor";
-
-    div.innerHTML = `
+    editor.innerHTML = `
       <strong>PHOTO FRAME ${i + 1}</strong>
-
       <div class="field">
-        <label>FRAME WIDTH</label>
-        <input type="range" min="250" max="520"
-          value="${slot.w}" data-index="${i}" data-key="w">
+        <label>UPLOAD PHOTO</label>
+        <input type="file" accept="image/*" data-slot-upload="${i}">
       </div>
-
       <div class="field">
-        <label>FRAME HEIGHT</label>
-        <input type="range" min="180" max="550"
-          value="${slot.h}" data-index="${i}" data-key="h">
+        <label>FRAME BACKGROUND COLOUR</label>
+        <input type="color" value="${slot.color || "#f3e6e9"}"
+          data-slot-color="${i}">
       </div>
-
-      <div class="field">
-        <label>FRAME COLOUR</label>
-        <input type="color"
-          value="${slot.color || "#eadce0"}"
-          data-index="${i}" data-key="color">
-      </div>
-
-      <div class="field">
-        <label>UPLOAD PHOTO FOR THIS FRAME</label>
-        <input type="file" accept="image/*" data-upload="${i}">
-      </div>
-
-      <button class="small-btn" data-remove="${i}">
-        USE CAMERA PHOTO / RESET FRAME
+      <button type="button" class="small-btn" data-slot-remove="${i}">
+        REMOVE UPLOADED PHOTO
       </button>
     `;
 
-    box.appendChild(div);
-  });
+    container.appendChild(editor);
+  }
 
-  box.querySelectorAll("[data-key]").forEach(input => {
-    input.addEventListener("input", () => {
-      const i = Number(input.dataset.index);
-      const key = input.dataset.key;
-      const slots = getSlots(workingTemplate);
-
-      slots[i][key] = key === "color"
-        ? input.value
-        : Number(input.value);
-
-      workingTemplate.slots = slots;
-      renderStudio();
-    });
-  });
-
-  box.querySelectorAll("[data-upload]").forEach(input => {
-    input.addEventListener("change", async () => {
-      const file = input.files[0];
-      if (!file || !file.type.startsWith("image/")) return;
+  container.querySelectorAll("[data-slot-upload]").forEach(input => {
+    input.addEventListener("change", async event => {
+      const index = Number(event.target.dataset.slotUpload);
+      const file = event.target.files[0];
+      if (!file) return;
 
       try {
-        const data = await readFileData(file);
-        const img = await loadImage(data);
-
-        if (!img) throw Error("Image could not be loaded.");
-
-        loadedImages.set(data, img);
-
-        const slots = getSlots(workingTemplate);
-        const index = Number(input.dataset.upload);
-
-        slots[index].image = data;
-        slots[index].color = null;
-
-        workingTemplate.slots = slots;
+        const data = await fileToDataURL(file);
+        template.slots[index].imageData = data;
+        slotImages[index] = await loadImage(data);
         renderStudio();
       } catch (error) {
-        alert(error.message);
+        alert("Unable to load this photo.");
       }
     });
   });
 
-  box.querySelectorAll("[data-remove]").forEach(button => {
+  container.querySelectorAll("[data-slot-color]").forEach(input => {
+    input.addEventListener("input", event => {
+      const index = Number(event.target.dataset.slotColor);
+      template.slots[index].color = event.target.value;
+      renderStudio();
+    });
+  });
+
+  container.querySelectorAll("[data-slot-remove]").forEach(button => {
     button.addEventListener("click", () => {
-      const slots = getSlots(workingTemplate);
-      const index = Number(button.dataset.remove);
-
-      slots[index].image = null;
-      slots[index].color = null;
-
-      workingTemplate.slots = slots;
-      buildSlotEditors();
+      const index = Number(button.dataset.slotRemove);
+      template.slots[index].imageData = "";
+      slotImages[index] = null;
       renderStudio();
     });
   });
 }
 
-/* =========================================================
-   TEXT EDITORS
-========================================================= */
+function renderTextEditors() {
+  const container = $("textEditors");
+  container.innerHTML = "";
 
-function addText() {
-  const value = $("newText").value.trim();
+  template.texts.forEach((item, index) => {
+    const row = document.createElement("div");
+    row.className = "slot-editor";
 
-  if (!value) {
-    alert("Please enter your text first.");
-    return;
-  }
-
-  workingTemplate.texts.push({
-    id: ++textCounter,
-    text: value,
-    font: $("newFont").value,
-    size: Number($("newSize").value) || 42,
-    color: $("newColor").value,
-    x: W / 2,
-    y: 900,
-    weight: "normal"
-  });
-
-  $("newText").value = "";
-  buildTextEditors();
-  renderStudio();
-}
-
-function buildTextEditors() {
-  const box = $("textEditors");
-  box.innerHTML = "";
-
-  workingTemplate.texts.forEach((item, i) => {
-    const div = document.createElement("div");
-    div.className = "slot-editor";
-
-    div.innerHTML = `
-      <strong>TEXT ${i + 1}</strong>
-      <div class="field">
-        <input type="text" data-index="${i}" data-key="text">
-      </div>
-      <div class="two-col">
-        <div class="field">
-          <label>FONT SIZE</label>
-          <input type="number" min="12" max="150"
-            data-index="${i}" data-key="size">
-        </div>
-        <div class="field">
-          <label>COLOUR</label>
-          <input type="color" data-index="${i}" data-key="color">
-        </div>
-      </div>
-      <button class="small-btn" data-delete="${i}">DELETE TEXT</button>
+    row.innerHTML = `
+      <strong>TEXT ${index + 1}: ${escapeHTML(item.text)}</strong>
+      <button class="small-btn" type="button" data-delete-text="${index}">
+        DELETE TEXT
+      </button>
     `;
 
-    box.appendChild(div);
-
-    div.querySelector('[data-key="text"]').value = item.text;
-    div.querySelector('[data-key="size"]').value = item.size;
-    div.querySelector('[data-key="color"]').value = item.color;
+    container.appendChild(row);
   });
 
-  box.querySelectorAll("[data-key]").forEach(input => {
-    input.addEventListener("input", () => {
-      const item = workingTemplate.texts[Number(input.dataset.index)];
-      const key = input.dataset.key;
-
-      item[key] = key === "size" ? Number(input.value) : input.value;
-      renderStudio();
-    });
-  });
-
-  box.querySelectorAll("[data-delete]").forEach(button => {
+  container.querySelectorAll("[data-delete-text]").forEach(button => {
     button.addEventListener("click", () => {
-      workingTemplate.texts.splice(Number(button.dataset.delete), 1);
-      buildTextEditors();
+      template.texts.splice(Number(button.dataset.deleteText), 1);
       renderStudio();
     });
   });
 }
 
-/* =========================================================
-   STICKERS AND ELEMENTS
-========================================================= */
+function renderElementEditors() {
+  const container = $("elementEditors");
+  container.innerHTML = "";
 
-function addSticker() {
-  workingTemplate.elements.push({
-    id: ++elementCounter,
-    symbol: $("stickerChoice").value,
-    x: W / 2,
-    y: 900,
-    size: 65
-  });
+  template.stickers.forEach((item, index) => {
+    const row = document.createElement("div");
+    row.className = "slot-editor";
 
-  buildElementEditors();
-  renderStudio();
-}
-
-function buildElementEditors() {
-  const box = $("elementEditors");
-  box.innerHTML = "";
-
-  workingTemplate.elements.forEach((el, i) => {
-    const div = document.createElement("div");
-    div.className = "slot-editor";
-
-    div.innerHTML = `
-      <strong>ELEMENT ${i + 1}</strong>
-      <div class="field">
-        <label>SIZE</label>
-        <input type="range" min="20" max="200"
-          value="${el.size || el.w || 65}" data-index="${i}">
-      </div>
-      <button class="small-btn" data-delete="${i}">DELETE ELEMENT</button>
+    row.innerHTML = `
+      <strong>ELEMENT ${index + 1}: ${escapeHTML(item.emoji || "Uploaded image")}</strong>
+      <button class="small-btn" type="button" data-delete-element="${index}">
+        DELETE ELEMENT
+      </button>
     `;
 
-    box.appendChild(div);
+    container.appendChild(row);
   });
 
-  box.querySelectorAll("input").forEach(input => {
-    input.addEventListener("input", () => {
-      const el = workingTemplate.elements[Number(input.dataset.index)];
-
-      el.size = Number(input.value);
-      el.w = Number(input.value);
-      el.h = Number(input.value);
-
-      renderStudio();
-    });
-  });
-
-  box.querySelectorAll("[data-delete]").forEach(button => {
+  container.querySelectorAll("[data-delete-element]").forEach(button => {
     button.addEventListener("click", () => {
-      workingTemplate.elements.splice(Number(button.dataset.delete), 1);
-      buildElementEditors();
+      const index = Number(button.dataset.deleteElement);
+      template.stickers.splice(index, 1);
+      elementImages.splice(index, 1);
       renderStudio();
     });
   });
 }
 
-async function uploadElement(e) {
-  const file = e.target.files[0];
-  if (!file || !file.type.startsWith("image/")) return;
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
 
-  try {
-    const data = await readFileData(file);
-    const img = await loadImage(data);
+/* ---------- STUDIO INTERACTIONS ---------- */
 
-    if (!img) throw Error("The image could not be loaded.");
+function bindStudioControls() {
+  const controlIds = [
+    "photoCount", "layoutStyle", "stripColor", "photoFilter",
+    "frameStyle", "frameColor", "frameWidth", "frameRadius",
+    "backdropColor", "backdropColor2", "backdropStyle",
+    "footer1", "footer2", "footer3"
+  ];
 
-    loadedImages.set(data, img);
+  controlIds.forEach(id => {
+    $(id).addEventListener("input", () => {
+      readStudioControls();
 
-    workingTemplate.elements.push({
-      id: ++elementCounter,
-      image: data,
-      x: W / 2,
-      y: 900,
-      size: 100,
-      w: 100,
-      h: 100
+      if (id === "photoCount") {
+        template.photoCount = Number($("photoCount").value);
+        ensureSlots();
+      }
+
+      renderStudio();
     });
 
-    buildElementEditors();
-    renderStudio();
-  } catch (error) {
-    alert(error.message);
-  }
+    $(id).addEventListener("change", () => {
+      readStudioControls();
+      renderStudio();
+    });
+  });
 
-  e.target.value = "";
-}
+  $("zoomSlider").addEventListener("input", () => {
+    template.zoom = Number($("zoomSlider").value);
+    renderStageBackground();
+  });
 
-/* =========================================================
-   BACKDROP UPLOAD
-========================================================= */
+  $("backdropUpload").addEventListener("change", async event => {
+    const file = event.target.files[0];
+    if (!file) return;
 
-async function uploadBackdrop(e) {
-  const file = e.target.files[0];
-  if (!file) return;
-
-  if (!file.type.startsWith("image/")) {
-    alert("Please select an image.");
-    return;
-  }
-
-  try {
-    const data = await readFileData(file);
-    const img = await loadImage(data);
-
-    if (!img) throw Error("The image could not be loaded.");
-
-    loadedImages.set(data, img);
-    workingTemplate.backdropImage = data;
-
-    renderStudio();
-  } catch (error) {
-    alert(error.message);
-  }
-
-  e.target.value = "";
-}
-
-function removeBackdrop() {
-  workingTemplate.backdropImage = null;
-  $("backdropUpload").value = "";
-  renderStudio();
-}
-
-/* =========================================================
-   DRAG TEXT AND DECORATIONS
-========================================================= */
-
-function pointerDown(e) {
-  const rect = e.currentTarget.getBoundingClientRect();
-
-  const x = (e.clientX - rect.left) / rect.width * W;
-  const y = (e.clientY - rect.top) / rect.height * H;
-
-  let best = -1;
-  let bestD = Infinity;
-
-  workingTemplate.elements.forEach((el, i) => {
-    const d = Math.hypot(x - el.x, y - el.y);
-
-    if (d < bestD && d < Math.max(55, el.size || el.w || 60)) {
-      best = i;
-      bestD = d;
+    try {
+      template.backdropData = await fileToDataURL(file);
+      await loadBackdropFromTemplate();
+      renderStudio();
+    } catch (error) {
+      alert("Unable to load backdrop image.");
     }
   });
 
-  if (best >= 0) {
-    draggingElement = best;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    return;
-  }
-
-  workingTemplate.texts.forEach((item, i) => {
-    const d = Math.hypot(x - item.x, y - item.y);
-
-    if (d < bestD && d < Math.max(70, (item.size || 42) * 2)) {
-      best = i;
-      bestD = d;
-    }
+  $("removeBackdropBtn").addEventListener("click", () => {
+    template.backdropData = "";
+    backdropImage = null;
+    $("backdropUpload").value = "";
+    renderStageBackground();
+    renderStudio();
   });
 
-  if (best >= 0) {
-    draggingText = best;
-    e.currentTarget.setPointerCapture(e.pointerId);
-  }
-}
-
-function pointerMove(e) {
-  if (draggingElement < 0 && draggingText < 0) return;
-
-  const rect = e.currentTarget.getBoundingClientRect();
-  const x = (e.clientX - rect.left) / rect.width * W;
-  const y = (e.clientY - rect.top) / rect.height * H;
-
-  if (draggingElement >= 0) {
-    const el = workingTemplate.elements[draggingElement];
-    el.x = x;
-    el.y = y;
-  }
-
-  if (draggingText >= 0) {
-    const item = workingTemplate.texts[draggingText];
-    item.x = x;
-    item.y = y;
-  }
-
-  renderStudio();
-}
-
-function pointerUp() {
-  draggingElement = -1;
-  draggingText = -1;
-}
-
-/* =========================================================
-   BACKDROP AND FINAL IMAGE
-========================================================= */
-
-async function drawBackdrop(ctx, t) {
-  const a = t.backdropColor || "#f7dce5";
-  const b = t.backdropColor2 || "#fff4f5";
-
-  if (t.backdropImage) {
-    const img = loadedImages.get(t.backdropImage) ||
-      await loadImage(t.backdropImage);
-
-    if (img) {
-      drawImageCover(ctx, img, 0, 0, OUTPUT_W, OUTPUT_H);
+  $("addTextBtn").addEventListener("click", () => {
+    const text = $("newText").value.trim();
+    if (!text) {
+      alert("Please enter your text first.");
       return;
     }
-  }
 
-  if (t.backdropStyle === "gradient") {
-    const gradient = ctx.createLinearGradient(0, 0, OUTPUT_W, OUTPUT_H);
-    gradient.addColorStop(0, a);
-    gradient.addColorStop(1, b);
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, OUTPUT_W, OUTPUT_H);
-  } else {
-    ctx.fillStyle = a;
-    ctx.fillRect(0, 0, OUTPUT_W, OUTPUT_H);
+    template.texts.push({
+      text,
+      font: $("newFont").value,
+      size: Number($("newSize").value) || 42,
+      color: $("newColor").value,
+      x: STRIP_W / 2,
+      y: 1660 + template.texts.length * 45
+    });
 
-    if (t.backdropStyle === "polkadot") {
-      ctx.fillStyle = b;
+    $("newText").value = "";
+    renderStudio();
+  });
 
-      for (let y = 15; y < OUTPUT_H; y += 44) {
-        for (let x = 15; x < OUTPUT_W; x += 44) {
-          ctx.beginPath();
-          ctx.arc(x, y, 4, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
+  $("addStickerBtn").addEventListener("click", () => {
+    template.stickers.push({
+      emoji: $("stickerChoice").value,
+      x: 500,
+      y: 1680 - template.stickers.length * 60,
+      size: 48
+    });
+
+    elementImages.push(null);
+    renderStudio();
+  });
+
+  $("elementUpload").addEventListener("change", async event => {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    try {
+      const data = await fileToDataURL(file);
+      const image = await loadImage(data);
+
+      template.stickers.push({
+        emoji: "",
+        imageData: data,
+        x: STRIP_W / 2,
+        y: 1680 - template.stickers.length * 60,
+        size: 100
+      });
+
+      elementImages.push(image);
+      renderStudio();
+      event.target.value = "";
+    } catch (error) {
+      alert("Unable to load element image.");
     }
-  }
+  });
+
+  $("refreshPreviewBtn").addEventListener("click", () => {
+    readStudioControls();
+    renderStudio();
+  });
+
+  $("useSessionBtn").addEventListener("click", () => {
+    readStudioControls();
+    saveSessionTemplate();
+    alert("Design saved for the next photo session.");
+  });
+
+  $("saveDefaultBtn").addEventListener("click", () => {
+    readStudioControls();
+
+    try {
+      localStorage.setItem(
+        "persida12_default_template",
+        JSON.stringify(template)
+      );
+      alert("Default design saved on this device.");
+    } catch (error) {
+      alert("Unable to save. The design or uploaded images may be too large.");
+    }
+  });
+
+  // Drag text and decorations on the strip preview
+  $("studioStrip").addEventListener("pointerdown", startDrag);
+  $("studioStrip").addEventListener("pointermove", moveDrag);
+  $("studioStrip").addEventListener("pointerup", stopDrag);
+  $("studioStrip").addEventListener("pointercancel", stopDrag);
 }
 
-function drawStripOnBackdrop(ctx, strip) {
-  const h = OUTPUT_H * FINAL_STRIP_SCALE;
-  const w = h / 3;
+function startDrag(event) {
+  const canvas = $("studioStrip");
+  const rect = canvas.getBoundingClientRect();
 
-  const x = (OUTPUT_W - w) / 2;
-  const y = (OUTPUT_H - h) / 2;
+  const x = (event.clientX - rect.left) * STRIP_W / rect.width;
+  const y = (event.clientY - rect.top) * STRIP_H / rect.height;
 
-  ctx.save();
-  ctx.shadowColor = "rgba(0,0,0,0.20)";
-  ctx.shadowBlur = 24;
-  ctx.shadowOffsetY = 8;
-  ctx.drawImage(strip, x, y, w, h);
-  ctx.restore();
+  let nearest = null;
+  let nearestDistance = 100;
+
+  template.texts.forEach((item, index) => {
+    const distance = Math.hypot(item.x - x, item.y - y);
+    if (distance < nearestDistance) {
+      nearest = { type: "text", index };
+      nearestDistance = distance;
+    }
+  });
+
+  template.stickers.forEach((item, index) => {
+    const distance = Math.hypot(item.x - x, item.y - y);
+    if (distance < nearestDistance) {
+      nearest = { type: "sticker", index };
+      nearestDistance = distance;
+    }
+  });
+
+  selectedDragItem = nearest;
+  if (selectedDragItem) canvas.setPointerCapture(event.pointerId);
 }
 
-async function makeFinalCanvas() {
-  await preloadElementImages(activeSessionTemplate);
-  await waitForFonts();
+function moveDrag(event) {
+  if (!selectedDragItem) return;
 
-  const canvas = document.createElement("canvas");
-  canvas.width = OUTPUT_W;
-  canvas.height = OUTPUT_H;
+  const canvas = $("studioStrip");
+  const rect = canvas.getBoundingClientRect();
+
+  const x = (event.clientX - rect.left) * STRIP_W / rect.width;
+  const y = (event.clientY - rect.top) * STRIP_H / rect.height;
+
+  const item = selectedDragItem.type === "text"
+    ? template.texts[selectedDragItem.index]
+    : template.stickers[selectedDragItem.index];
+
+  item.x = Math.max(0, Math.min(STRIP_W, x));
+  item.y = Math.max(0, Math.min(STRIP_H, y));
 
   const ctx = canvas.getContext("2d");
-
-  await drawBackdrop(ctx, activeSessionTemplate);
-
-  const strip = document.createElement("canvas");
-  strip.width = W;
-  strip.height = H;
-
-  const sx = strip.getContext("2d");
-
-  drawStrip(sx, activeSessionTemplate, photos);
-  drawFooter(sx, activeSessionTemplate);
-
-  drawStripOnBackdrop(ctx, strip);
-
-  return canvas;
+  ctx.clearRect(0, 0, STRIP_W, STRIP_H);
+  drawStrip(ctx, capturedPhotos);
 }
 
-/* =========================================================
-   CAMERA
-========================================================= */
+function stopDrag() {
+  selectedDragItem = null;
+}
 
-async function openCamera() {
-  if (!navigator.mediaDevices?.getUserMedia) {
-    throw Error("Camera access requires HTTPS. Open your GitHub Pages HTTPS link.");
+/* ---------- SAVE SESSION DESIGN ---------- */
+
+function saveSessionTemplate() {
+  try {
+    sessionStorage.setItem(
+      "persida12_session_template",
+      JSON.stringify(template)
+    );
+  } catch (error) {
+    console.warn("Session design could not be saved.", error);
+  }
+}
+
+function getSavedTemplate() {
+  try {
+    const session = sessionStorage.getItem("persida12_session_template");
+    const saved = session || localStorage.getItem("persida12_default_template");
+
+    if (saved) {
+      return {
+        ...createDefaultTemplate(),
+        ...JSON.parse(saved)
+      };
+    }
+  } catch (error) {
+    console.warn("Saved template could not be loaded.", error);
   }
 
-  stream = await navigator.mediaDevices.getUserMedia({
+  return createDefaultTemplate();
+}
+
+/* ---------- CAMERA ---------- */
+
+async function startCamera() {
+  stopCamera();
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    throw new Error("Camera requires HTTPS or localhost.");
+  }
+
+  cameraStream = await navigator.mediaDevices.getUserMedia({
+    audio: true,
     video: {
       facingMode: "user",
       width: { ideal: 1280 },
       height: { ideal: 960 }
-    },
-    audio: true
+    }
   });
 
-  $("cameraVideo").srcObject = stream;
+  $("cameraVideo").srcObject = cameraStream;
   await $("cameraVideo").play();
+
+  $("cameraStatus").textContent = "Camera ready. Press the button to begin.";
+  $("captureBtn").disabled = false;
 }
 
 function stopCamera() {
-  if (stream) {
-    stream.getTracks().forEach(track => track.stop());
-    stream = null;
+  if (cameraStream) {
+    cameraStream.getTracks().forEach(track => track.stop());
+    cameraStream = null;
   }
 
-  $("cameraVideo").srcObject = null;
+  const video = $("cameraVideo");
+  if (video) video.srcObject = null;
 }
 
-async function startSession() {
-  try {
-    const saved = getPendingTemplate();
+function wait(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
 
-    activeSessionTemplate = normaliseTemplate(saved || defaultTemplate);
+function showCountdown(number) {
+  $("cameraCount").textContent = number;
+}
 
-    photos = [];
-    liveClips = [];
-
-    $("progressInner").style.width = "0%";
-    $("captureBtn").disabled = true;
-
-    showPage("cameraPage");
-    $("cameraStatus").textContent = "Allow camera access when prompted...";
-
-    await openCamera();
-
-    $("cameraStatus").textContent =
-      `Camera ready. Your ${activeSessionTemplate.photoCount}-photo session is ready.`;
-
-    $("captureBtn").disabled = false;
-  } catch (error) {
-    $("cameraStatus").textContent = error.message;
-    alert(error.message);
+async function countdown(seconds) {
+  for (let count = seconds; count > 0; count--) {
+    showCountdown(count);
+    await wait(1000);
   }
+
+  showCountdown("Smile!");
+  await wait(350);
+  showCountdown("");
 }
 
-function countdown(seconds) {
-  return new Promise(resolve => {
-    let number = seconds;
-    $("cameraCount").textContent = number;
-
-    const tick = () => {
-      if (number <= 0) {
-        $("cameraCount").textContent = "";
-        resolve();
-        return;
-      }
-
-      $("cameraCount").textContent = number;
-      number--;
-      setTimeout(tick, 1000);
-    };
-
-    tick();
-  });
-}
+/* ---------- CAPTURE STILL PHOTO ---------- */
 
 function captureStill() {
   const video = $("cameraVideo");
-  const canvas = document.createElement("canvas");
 
-  canvas.width = video.videoWidth || 1280;
-  canvas.height = video.videoHeight || 960;
+  const canvas = document.createElement("canvas");
+  canvas.width = 1080;
+  canvas.height = 810;
 
   const ctx = canvas.getContext("2d");
 
-  // Mirror selfie photos to match the camera preview.
+  // Front camera preview is mirrored, so captured photo is mirrored too.
   ctx.translate(canvas.width, 0);
   ctx.scale(-1, 1);
-  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  coverImage(ctx, video, 0, 0, canvas.width, canvas.height);
 
-  return loadImage(canvas.toDataURL("image/jpeg", 0.92));
+  return new Promise(resolve => {
+    canvas.toBlob(blob => {
+      if (!blob) {
+        resolve(null);
+        return;
+      }
+
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.src = URL.createObjectURL(blob);
+    }, "image/jpeg", 0.92);
+  });
 }
 
-function recordCameraClip(duration = 2500) {
+/* ---------- RECORD A SHORT CLIP FOR EACH PHOTO ---------- */
+
+function chooseRecorderMime() {
+  if (!window.MediaRecorder) return "";
+
+  const types = [
+    "video/mp4",
+    "video/webm;codecs=vp9",
+    "video/webm;codecs=vp8",
+    "video/webm"
+  ];
+
+  return types.find(type => MediaRecorder.isTypeSupported(type)) || "";
+}
+
+async function recordShortClip(seconds) {
+  if (!cameraStream || !window.MediaRecorder) return null;
+
   return new Promise(resolve => {
-    if (!stream || typeof MediaRecorder === "undefined") {
-      resolve(null);
-      return;
-    }
-
-    const mime = [
-      "video/mp4",
-      "video/webm;codecs=vp9",
-      "video/webm;codecs=vp8",
-      "video/webm"
-    ].find(type => MediaRecorder.isTypeSupported?.(type));
-
     let recorder;
 
     try {
-      recorder = mime
-        ? new MediaRecorder(stream, { mimeType: mime })
-        : new MediaRecorder(stream);
+      const mimeType = chooseRecorderMime();
+      recorder = new MediaRecorder(
+        cameraStream,
+        mimeType ? { mimeType } : undefined
+      );
     } catch (error) {
+      console.warn("Clip recording is unavailable.", error);
       resolve(null);
       return;
     }
@@ -1117,379 +1039,398 @@ function recordCameraClip(duration = 2500) {
     const chunks = [];
 
     recorder.ondataavailable = event => {
-      if (event.data?.size) chunks.push(event.data);
+      if (event.data && event.data.size > 0) {
+        chunks.push(event.data);
+      }
     };
 
     recorder.onerror = () => resolve(null);
 
     recorder.onstop = () => {
-      resolve(chunks.length
-        ? new Blob(chunks, { type: recorder.mimeType || "video/webm" })
-        : null);
+      if (!chunks.length) {
+        resolve(null);
+        return;
+      }
+
+      resolve(new Blob(chunks, {
+        type: recorder.mimeType || "video/webm"
+      }));
     };
 
     recorder.start();
 
     setTimeout(() => {
       if (recorder.state !== "inactive") recorder.stop();
-    }, duration);
+    }, seconds * 1000);
   });
 }
 
-async function beginCapture() {
-  if (captureBusy) return;
+/* ---------- PHOTO SESSION ---------- */
 
-  captureBusy = true;
+async function startPhotoSession() {
+  if (recording) return;
+
+  if (!cameraStream) {
+    alert("Camera is not ready. Please allow camera access.");
+    return;
+  }
+
+  recording = true;
+  capturedPhotos = [];
+  capturedClips = [];
+
+  const count = template.photoCount;
   $("captureBtn").disabled = true;
 
-  photos = [];
-  liveClips = [];
-
-  const total = activeSessionTemplate.photoCount;
-
   try {
-    for (let i = 0; i < total; i++) {
-      $("cameraStatus").textContent = `PHOTO ${i + 1} OF ${total}`;
-      $("progressInner").style.width = `${(i / total) * 100}%`;
+    for (let i = 0; i < count; i++) {
+      $("cameraStatus").textContent =
+        `Photo ${i + 1} of ${count} · Get ready!`;
 
-      await countdown(3);
+      $("progressInner").style.width =
+        `${(i / count) * 100}%`;
 
-      // Record a short moving clip for this photo.
-      const clipPromise = recordCameraClip(2500);
+      await countdown(5);
 
-      // Capture the still image during the same camera moment.
-      const photo = await captureStill();
+      // Record a short moving clip around the capture moment.
+      const clipPromise = recordShortClip(CAPTURE_SECONDS);
+      await wait(250);
+
+      const still = await captureStill();
+      if (!still) throw new Error("Could not capture photo.");
+
+      capturedPhotos.push(still);
+
       const clip = await clipPromise;
+      capturedClips.push(clip);
 
-      if (!photo) {
-        throw Error("Could not capture photo. Please try again.");
-      }
+      $("progressInner").style.width =
+        `${((i + 1) / count) * 100}%`;
 
-      photos.push(photo);
-      liveClips.push(clip);
-
-      $("progressInner").style.width = `${((i + 1) / total) * 100}%`;
-
-      if (i < total - 1) {
-        $("cameraStatus").textContent = "Lovely! Get ready for the next photo...";
-        await wait(700);
-      }
+      await wait(500);
     }
 
     $("cameraStatus").textContent = "Preparing your memories...";
     stopCamera();
 
-    await showResult();
+    await createFinalResults();
+    openResult();
   } catch (error) {
-    alert(error.message);
-    stopCamera();
-    $("cameraStatus").textContent = error.message;
+    console.error(error);
+    $("cameraStatus").textContent =
+      "Something went wrong. Please try again.";
+    $("captureBtn").disabled = false;
   } finally {
-    captureBusy = false;
+    recording = false;
+    $("cameraCount").textContent = "";
   }
 }
 
-/* =========================================================
-   LIVE MEMORY VIDEO
-========================================================= */
+/* ---------- STATIC FINAL IMAGE ---------- */
 
-async function makeLiveComposite() {
-  if (
-    !liveClips.some(Boolean) ||
-    typeof MediaRecorder === "undefined" ||
-    !HTMLCanvasElement.prototype.captureStream
-  ) {
-    return null;
-  }
-
-  const videos = [];
-  const urls = [];
-  let outputStream = null;
-
-  try {
-    for (const clip of liveClips) {
-      if (!clip) {
-        videos.push(null);
-        continue;
-      }
-
-      const video = document.createElement("video");
-      const url = URL.createObjectURL(clip);
-
-      urls.push(url);
-
-      video.src = url;
-      video.muted = true;
-      video.loop = true;
-      video.playsInline = true;
-      video.preload = "auto";
-
-      await new Promise((resolve, reject) => {
-        const timeout = setTimeout(
-          () => reject(Error("Live clip loading timed out.")),
-          10000
-        );
-
-        video.onloadeddata = () => {
-          clearTimeout(timeout);
-          resolve();
-        };
-
-        video.onerror = () => {
-          clearTimeout(timeout);
-          reject(Error("Live clip could not load."));
-        };
-
-        video.load();
-      });
-
-      videos.push(video);
-    }
-
-    await Promise.all(
-      videos.filter(Boolean).map(async video => {
-        try {
-          await video.play();
-        } catch (error) {
-          console.warn("A video could not start:", error);
-        }
-      })
-    );
-
-    await preloadElementImages(activeSessionTemplate);
-
-    const output = document.createElement("canvas");
-    output.width = OUTPUT_W;
-    output.height = OUTPUT_H;
-
-    const ctx = output.getContext("2d");
-
-    const background = document.createElement("canvas");
-    background.width = OUTPUT_W;
-    background.height = OUTPUT_H;
-
-    await drawBackdrop(background.getContext("2d"), activeSessionTemplate);
-
-    const strip = document.createElement("canvas");
-    strip.width = W;
-    strip.height = H;
-
-    const stripContext = strip.getContext("2d");
-
-    function drawFrame() {
-      drawStrip(
-        stripContext,
-        activeSessionTemplate,
-        photos,
-        videos
-      );
-
-      drawFooter(stripContext, activeSessionTemplate);
-
-      ctx.clearRect(0, 0, OUTPUT_W, OUTPUT_H);
-      ctx.drawImage(background, 0, 0);
-      drawStripOnBackdrop(ctx, strip);
-    }
-
-    drawFrame();
-
-    outputStream = output.captureStream(24);
-
-    const mime = [
-      "video/mp4",
-      "video/webm;codecs=vp9",
-      "video/webm;codecs=vp8",
-      "video/webm"
-    ].find(type => MediaRecorder.isTypeSupported?.(type));
-
-    const recorder = mime
-      ? new MediaRecorder(outputStream, { mimeType: mime })
-      : new MediaRecorder(outputStream);
-
-    const chunks = [];
-
-    const resultPromise = new Promise(resolve => {
-      recorder.ondataavailable = event => {
-        if (event.data?.size) chunks.push(event.data);
-      };
-
-      recorder.onerror = () => resolve(null);
-
-      recorder.onstop = () => {
-        const blob = new Blob(chunks, {
-          type: recorder.mimeType || "video/webm"
-        });
-
-        resolve(blob.size ? blob : null);
-      };
-    });
-
-    recorder.start();
-
-    const duration = 5000;
-    const start = performance.now();
-
-    await new Promise(resolve => {
-      function render(now) {
-        drawFrame();
-
-        if (now - start < duration) {
-          requestAnimationFrame(render);
-        } else {
-          resolve();
-        }
-      }
-
-      requestAnimationFrame(render);
-    });
-
-    if (recorder.state !== "inactive") {
-      recorder.stop();
-    }
-
-    return await resultPromise;
-  } catch (error) {
-    console.warn("Live composite unavailable:", error);
-    return null;
-  } finally {
-    outputStream?.getTracks().forEach(track => track.stop());
-
-    videos.filter(Boolean).forEach(video => {
-      video.pause();
-      video.removeAttribute("src");
-      video.load();
-    });
-
-    urls.forEach(url => URL.revokeObjectURL(url));
-  }
+async function canvasToBlob(canvas, type = "image/jpeg", quality = 0.94) {
+  return new Promise(resolve => {
+    canvas.toBlob(resolve, type, quality);
+  });
 }
 
-/* =========================================================
-   RESULTS
-========================================================= */
+async function createStaticImage() {
+  const canvas = document.createElement("canvas");
+  canvas.width = OUTPUT_W;
+  canvas.height = OUTPUT_H;
 
-async function showResult() {
-  showPage("resultPage");
+  const ctx = canvas.getContext("2d");
+  drawFinalComposition(ctx, capturedPhotos);
 
-  $("liveMessage").textContent = "Preparing your Live Memory...";
-  $("uploadBtn").disabled = true;
-  $("qrBox").classList.add("hidden");
-  $("downloadLiveBtn").disabled = true;
+  finalImageBlob = await canvasToBlob(canvas, "image/jpeg", 0.94);
 
-  try {
-    const canvas = await makeFinalCanvas();
-    staticBlob = await canvasToBlob(canvas, "image/png");
+  if (!finalImageBlob) {
+    throw new Error("Could not create final image.");
+  }
 
-    if (!staticBlob) {
-      throw Error("Static photo could not be created.");
-    }
+  if (finalImageUrl) URL.revokeObjectURL(finalImageUrl);
+  finalImageUrl = URL.createObjectURL(finalImageBlob);
 
-    if (staticURL) URL.revokeObjectURL(staticURL);
+  $("staticPreview").src = finalImageUrl;
+  $("downloadStaticBtn").disabled = false;
+}
 
-    staticURL = URL.createObjectURL(staticBlob);
-    $("staticPreview").src = staticURL;
-    $("uploadBtn").disabled = false;
-  } catch (error) {
-    $("liveMessage").textContent = "Static photo error: " + error.message;
+/* ---------- COMPOSITE LIVE VIDEO ---------- */
+
+async function createLiveVideo() {
+  const message = $("liveMessage");
+
+  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
+    message.textContent =
+      "Live video recording is not supported by this browser. You can still download the static photo.";
+    $("downloadLiveBtn").disabled = true;
     return;
   }
 
-  liveBlob = await makeLiveComposite();
+  const canvas = document.createElement("canvas");
+  canvas.width = OUTPUT_W;
+  canvas.height = OUTPUT_H;
 
-  if (liveBlob) {
-    if (liveURL) URL.revokeObjectURL(liveURL);
+  const ctx = canvas.getContext("2d");
+  const stream = canvas.captureStream(24);
 
-    liveURL = URL.createObjectURL(liveBlob);
-    $("livePreview").src = liveURL;
-    $("livePreview").classList.remove("hidden");
-    $("downloadLiveBtn").disabled = false;
+  const mimeType = chooseRecorderMime();
 
-    $("liveMessage").textContent =
-      "Your moving photostrip is ready. All photo frames are combined in one video.";
-  } else {
-    $("livePreview").removeAttribute("src");
-    $("livePreview").classList.add("hidden");
+  let recorder;
 
-    $("liveMessage").textContent =
-      "This browser could not create the combined Live Memory. Your static photo is ready. Try the latest Safari or Chrome.";
+  try {
+    recorder = new MediaRecorder(
+      stream,
+      mimeType ? { mimeType } : undefined
+    );
+  } catch (error) {
+    message.textContent = "This browser cannot create the live video.";
+    return;
   }
 
-  localStorage.removeItem("persida12_next_session_template");
+  const chunks = [];
+
+  recorder.ondataavailable = event => {
+    if (event.data && event.data.size) chunks.push(event.data);
+  };
+
+  const videos = [];
+
+  for (let i = 0; i < capturedClips.length; i++) {
+    const clip = capturedClips[i];
+
+    if (!clip) {
+      videos.push(null);
+      continue;
+    }
+
+    const video = document.createElement("video");
+    video.src = URL.createObjectURL(clip);
+    video.muted = true;
+    video.loop = true;
+    video.playsInline = true;
+
+    await new Promise(resolve => {
+      video.onloadeddata = resolve;
+      video.onerror = resolve;
+      video.load();
+    });
+
+    videos.push(video);
+  }
+
+  const slots = getSlots();
+
+  function drawVideoFrame() {
+    drawBackdrop(ctx, OUTPUT_W, OUTPUT_H);
+
+    const stripHeight = OUTPUT_H * (template.zoom / 100) * 0.82;
+    const stripWidth = stripHeight / 3;
+    const stripX = (OUTPUT_W - stripWidth) / 2;
+    const stripY = (OUTPUT_H - stripHeight) / 2;
+
+    const stripCanvas = document.createElement("canvas");
+    stripCanvas.width = STRIP_W;
+    stripCanvas.height = STRIP_H;
+
+    const stripCtx = stripCanvas.getContext("2d");
+    stripCtx.fillStyle = template.stripColor;
+    stripCtx.fillRect(0, 0, STRIP_W, STRIP_H);
+
+    slots.forEach((slot, index) => {
+      const video = videos[index];
+
+      if (video && video.readyState >= 2) {
+        stripCtx.save();
+        roundedRectPath(
+          stripCtx,
+          slot.x,
+          slot.y,
+          slot.w,
+          slot.h,
+          template.frameRadius
+        );
+        stripCtx.clip();
+        stripCtx.fillStyle = template.slots[index].color || "#f3e6e9";
+        stripCtx.fillRect(slot.x, slot.y, slot.w, slot.h);
+        stripCtx.filter = getFilter();
+        coverImage(stripCtx, video, slot.x, slot.y, slot.w, slot.h);
+        stripCtx.filter = "none";
+        stripCtx.restore();
+        drawFrame(stripCtx, slot);
+      } else {
+        drawPhotoInSlot(stripCtx, slot, index, capturedPhotos);
+      }
+    });
+
+    // Footer and decorations remain visible in the moving video.
+    stripCtx.save();
+    stripCtx.textAlign = "center";
+    stripCtx.fillStyle = "#8f6a78";
+    stripCtx.font = "bold 34px Georgia";
+    stripCtx.fillText(template.footer1 || "PERSIDA", STRIP_W / 2, 1490);
+    stripCtx.font = "22px Georgia";
+    stripCtx.fillText(template.footer2 || "", STRIP_W / 2, 1540);
+    stripCtx.font = "20px Georgia";
+    stripCtx.fillText(template.footer3 || "", STRIP_W / 2, 1590);
+    stripCtx.restore();
+
+    template.texts.forEach(item => {
+      stripCtx.save();
+      stripCtx.fillStyle = item.color;
+      stripCtx.textAlign = "center";
+      stripCtx.font = `${item.size}px "${item.font}"`;
+      stripCtx.fillText(item.text, item.x, item.y);
+      stripCtx.restore();
+    });
+
+    template.stickers.forEach((item, index) => {
+      stripCtx.save();
+      if (elementImages[index]) {
+        stripCtx.drawImage(
+          elementImages[index],
+          item.x - item.size / 2,
+          item.y - item.size / 2,
+          item.size,
+          item.size
+        );
+      } else {
+        stripCtx.font = `${item.size}px Arial`;
+        stripCtx.textAlign = "center";
+        stripCtx.fillText(item.emoji || "♡", item.x, item.y);
+      }
+      stripCtx.restore();
+    });
+
+    ctx.save();
+    ctx.shadowColor = "#00000035";
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetY = 8;
+    ctx.drawImage(stripCanvas, stripX, stripY, stripWidth, stripHeight);
+    ctx.restore();
+  }
+
+  // Start every photo clip so they play simultaneously in the strip.
+  videos.forEach(video => {
+    if (video) {
+      video.currentTime = 0;
+      video.play().catch(() => {});
+    }
+  });
+
+  drawVideoFrame();
+
+  recorder.start();
+
+  const frameTimer = setInterval(drawVideoFrame, 1000 / 24);
+
+  await wait(LIVE_VIDEO_SECONDS * 1000);
+
+  clearInterval(frameTimer);
+
+  const recordingFinished = new Promise(resolve => {
+    recorder.onstop = resolve;
+  });
+
+  recorder.stop();
+  await recordingFinished;
+
+  stream.getTracks().forEach(track => track.stop());
+
+  videos.forEach(video => {
+    if (video && video.src) URL.revokeObjectURL(video.src);
+  });
+
+  if (!chunks.length) {
+    message.textContent = "Unable to create live video on this browser.";
+    return;
+  }
+
+  liveVideoBlob = new Blob(chunks, {
+    type: recorder.mimeType || "video/webm"
+  });
+
+  if (liveVideoUrl) URL.revokeObjectURL(liveVideoUrl);
+  liveVideoUrl = URL.createObjectURL(liveVideoBlob);
+
+  $("livePreview").src = liveVideoUrl;
+  $("downloadLiveBtn").disabled = false;
+
+  message.textContent =
+    "Your moving photostrip is ready. All photo frames play together.";
 }
 
-/* =========================================================
-   DOWNLOAD
-========================================================= */
+/* ---------- PREPARE RESULTS ---------- */
 
-function downloadFile(blob, name) {
+async function createFinalResults() {
+  $("uploadBtn").disabled = true;
+  $("downloadStaticBtn").disabled = true;
+  $("downloadLiveBtn").disabled = true;
+  $("liveMessage").textContent = "Creating your live memory...";
+
+  await createStaticImage();
+  await createLiveVideo();
+
+  $("uploadBtn").disabled = false;
+}
+
+/* ---------- DOWNLOADS ---------- */
+
+function downloadBlob(blob, filename) {
   if (!blob) return;
 
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
 
   link.href = url;
-  link.download = name;
-
+  link.download = filename;
   document.body.appendChild(link);
   link.click();
   link.remove();
 
-  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
 function downloadStatic() {
-  if (staticBlob) {
-    downloadFile(staticBlob, "PERSIDA12-Static-Memory.png");
-  }
+  downloadBlob(finalImageBlob, "PERSIDA12-Photostrip.jpg");
 }
 
 function downloadLive() {
-  if (!liveBlob) return;
+  const extension = liveVideoBlob &&
+    liveVideoBlob.type.includes("mp4") ? "mp4" : "webm";
 
-  const extension = liveBlob.type.includes("mp4") ? "mp4" : "webm";
-
-  downloadFile(liveBlob, `PERSIDA12-Live-Memory.${extension}`);
+  downloadBlob(liveVideoBlob, `PERSIDA12-Live-Memory.${extension}`);
 }
 
-async function retake() {
-  if (staticURL) URL.revokeObjectURL(staticURL);
-  if (liveURL) URL.revokeObjectURL(liveURL);
+/* ---------- QR CODE LIBRARY ---------- */
 
-  staticURL = null;
-  liveURL = null;
-  staticBlob = null;
-  liveBlob = null;
+function loadQRCodeLibrary() {
+  return new Promise((resolve, reject) => {
+    if (window.QRCode) {
+      resolve();
+      return;
+    }
 
-  photos = [];
-  liveClips = [];
+    const script = document.createElement("script");
+    script.src =
+      "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
 
-  showPage("cameraPage");
+    script.onload = resolve;
+    script.onerror = reject;
 
-  $("cameraStatus").textContent = "Preparing camera...";
-  $("captureBtn").disabled = true;
-  $("progressInner").style.width = "0%";
-
-  try {
-    await openCamera();
-
-    $("cameraStatus").textContent = "Ready for another round!";
-    $("captureBtn").disabled = false;
-  } catch (error) {
-    $("cameraStatus").textContent = error.message;
-    alert(error.message);
-  }
+    document.head.appendChild(script);
+  });
 }
 
-/* =========================================================
-   UPLOAD TO GOOGLE DRIVE
-========================================================= */
+/* ---------- UPLOAD TO GOOGLE DRIVE ---------- */
 
 function blobToBase64(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
 
     reader.onloadend = () => {
-      resolve(String(reader.result).split(",")[1]);
+      const result = String(reader.result);
+      resolve(result.split(",")[1]);
     };
 
     reader.onerror = reject;
@@ -1497,234 +1438,182 @@ function blobToBase64(blob) {
   });
 }
 
-async function uploadSession() {
-  if (!staticBlob) {
-    alert("Your static photo is not ready.");
-    return;
-  }
-
+async function uploadToGallery() {
   if (
     !APPS_SCRIPT_URL ||
     APPS_SCRIPT_URL.includes("PASTE_YOUR")
   ) {
     alert(
-      "Upload is not connected yet. Add your Google Apps Script Web App URL in script.js."
+      "Please add your Google Apps Script Web App URL in script.js before uploading and generating a QR code."
     );
     return;
   }
 
-  $("uploadBtn").disabled = true;
-  $("uploadMessage").textContent = "Uploading your memories...";
+  if (!finalImageBlob) {
+    alert("Your photostrip is not ready yet.");
+    return;
+  }
+
+  const button = $("uploadBtn");
+  button.disabled = true;
+  button.textContent = "UPLOADING...";
+
   $("qrBox").classList.remove("hidden");
+  $("uploadMessage").textContent = "Preparing your photos and video...";
 
   try {
-    const files = [{
-      name: "PERSIDA12-Static-Memory.png",
-      mimeType: "image/png",
-      data: await blobToBase64(staticBlob)
-    }];
+    const files = [];
 
-    for (let i = 0; i < photos.length; i++) {
-      if (!photos[i]) continue;
+    files.push({
+      name: "PERSIDA12-Photostrip.jpg",
+      mimeType: "image/jpeg",
+      base64: await blobToBase64(finalImageBlob)
+    });
 
-      const canvas = document.createElement("canvas");
-      canvas.width = photos[i].naturalWidth;
-      canvas.height = photos[i].naturalHeight;
+    for (let i = 0; i < capturedPhotos.length; i++) {
+      const photoCanvas = document.createElement("canvas");
+      photoCanvas.width = capturedPhotos[i].naturalWidth;
+      photoCanvas.height = capturedPhotos[i].naturalHeight;
 
-      canvas.getContext("2d").drawImage(photos[i], 0, 0);
+      photoCanvas.getContext("2d").drawImage(
+        capturedPhotos[i],
+        0,
+        0
+      );
 
-      const blob = await canvasToBlob(canvas, "image/jpeg");
+      const photoBlob = await canvasToBlob(
+        photoCanvas,
+        "image/jpeg",
+        0.9
+      );
 
       files.push({
-        name: `PERSIDA12-Original-Photo-${i + 1}.jpg`,
+        name: `PERSIDA12-Photo-${i + 1}.jpg`,
         mimeType: "image/jpeg",
-        data: await blobToBase64(blob)
+        base64: await blobToBase64(photoBlob)
       });
     }
 
-    if (liveBlob) {
-      const extension = liveBlob.type.includes("mp4") ? "mp4" : "webm";
+    if (liveVideoBlob) {
+      const extension = liveVideoBlob.type.includes("mp4")
+        ? "mp4"
+        : "webm";
 
       files.push({
         name: `PERSIDA12-Live-Memory.${extension}`,
-        mimeType: liveBlob.type,
-        data: await blobToBase64(liveBlob)
+        mimeType: liveVideoBlob.type || "video/webm",
+        base64: await blobToBase64(liveVideoBlob)
       });
     }
+
+    $("uploadMessage").textContent = "Uploading to Google Drive...";
 
     const response = await fetch(APPS_SCRIPT_URL, {
       method: "POST",
       body: JSON.stringify({
-        action: "uploadBatch",
-        sessionId: "PERSIDA12-" + Date.now(),
+        event: "PERSIDA 12 Appreciation Night",
+        date: "17.11.2026",
         files
       })
     });
 
-    const result = await response.json();
-
-    if (!result.ok || !result.folderUrl) {
-      throw Error(result.message || "Upload failed.");
+    if (!response.ok) {
+      throw new Error(`Upload failed: ${response.status}`);
     }
 
-    await generateQR(result.folderUrl);
+    const result = await response.json();
+
+    const folderUrl =
+      result.folderUrl ||
+      result.url ||
+      result.driveUrl;
+
+    if (!folderUrl) {
+      throw new Error(
+        "Upload response did not include a folder URL. Check your Apps Script response."
+      );
+    }
+
+    await loadQRCodeLibrary();
+
+    $("qrImage").innerHTML = "";
+
+    new QRCode($("qrImage"), {
+      text: folderUrl,
+      width: 200,
+      height: 200,
+      correctLevel: QRCode.CorrectLevel.H
+    });
 
     $("uploadMessage").textContent =
-      "Your memories have been uploaded successfully! Scan the QR code to access them.";
+      "Done! Scan this QR code to access your photos and video.";
 
-    $("uploadBtn").textContent = "UPLOADED SUCCESSFULLY";
+    button.textContent = "SAVED TO GALLERY";
   } catch (error) {
     console.error(error);
+    $("uploadMessage").textContent =
+      "Upload failed. Please check your internet connection and Apps Script setup.";
 
-    $("uploadMessage").textContent = "Upload failed: " + error.message;
-    $("uploadBtn").disabled = false;
+    button.disabled = false;
+    button.textContent = "TRY UPLOAD AGAIN";
   }
 }
 
-/* =========================================================
-   QR CODE
-========================================================= */
+/* ---------- RETAKE ---------- */
 
-async function generateQR(url) {
-  const box = $("qrImage");
-  box.innerHTML = "";
+function retakePhotos() {
+  capturedPhotos = [];
+  capturedClips = [];
 
-  if (!window.QRCode) {
-    const script = document.createElement("script");
+  finalImageBlob = null;
+  liveVideoBlob = null;
 
-    script.src =
-      "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+  if (finalImageUrl) URL.revokeObjectURL(finalImageUrl);
+  if (liveVideoUrl) URL.revokeObjectURL(liveVideoUrl);
 
-    await new Promise((resolve, reject) => {
-      script.onload = resolve;
-      script.onerror = reject;
-      document.head.appendChild(script);
-    });
-  }
+  finalImageUrl = "";
+  liveVideoUrl = "";
 
-  if (!window.QRCode) {
-    throw Error("QR generator could not load.");
-  }
+  $("qrImage").innerHTML = "";
+  $("qrBox").classList.add("hidden");
+  $("progressInner").style.width = "0%";
 
-  new QRCode(box, {
-    text: url,
-    width: 200,
-    height: 200,
-    colorDark: "#55454a",
-    colorLight: "#ffffff",
-    correctLevel: QRCode.CorrectLevel.H
-  });
+  openCamera();
 }
 
-/* =========================================================
-   EVENT LISTENERS
-========================================================= */
+/* ---------- INITIALISE BUTTONS ---------- */
 
-function bindEvents() {
-  $("openCameraBtn").addEventListener("click", startSession);
+function bindNavigation() {
+  $("openCameraBtn").addEventListener("click", openCamera);
   $("openStudioBtn").addEventListener("click", openStudio);
 
-  $("studioBackBtn").addEventListener("click", goHome);
-  $("cameraBackBtn").addEventListener("click", goHome);
+  $("studioBackBtn").addEventListener("click", openHome);
+  $("cameraBackBtn").addEventListener("click", openHome);
 
-  $("captureBtn").addEventListener("click", beginCapture);
-
-  $("refreshPreviewBtn").addEventListener("click", renderStudio);
-  $("useSessionBtn").addEventListener("click", useForSession);
-  $("saveDefaultBtn").addEventListener("click", saveDefault);
-
-  $("photoCount").addEventListener("change", event =>
-    changePhotoCount(event.target.value)
-  );
-
-  $("layoutStyle").addEventListener("change", event =>
-    changeLayout(event.target.value)
-  );
-
-  $("stripColor").addEventListener("input", event =>
-    updateTemplate("stripBackground", event.target.value)
-  );
-
-  $("photoFilter").addEventListener("change", event =>
-    updateTemplate("photoFilter", event.target.value)
-  );
-
-  $("frameStyle").addEventListener("change", event =>
-    updateTemplate("frameStyle", event.target.value)
-  );
-
-  $("frameColor").addEventListener("input", event =>
-    updateTemplate("frameColor", event.target.value)
-  );
-
-  $("frameWidth").addEventListener("input", event =>
-    updateTemplate("frameWidth", Number(event.target.value))
-  );
-
-  $("frameRadius").addEventListener("input", event =>
-    updateTemplate("frameRadius", Number(event.target.value))
-  );
-
-  $("backdropColor").addEventListener("input", event =>
-    updateTemplate("backdropColor", event.target.value)
-  );
-
-  $("backdropColor2").addEventListener("input", event =>
-    updateTemplate("backdropColor2", event.target.value)
-  );
-
-  $("backdropStyle").addEventListener("change", event =>
-    updateTemplate("backdropStyle", event.target.value)
-  );
-
-  $("backdropUpload").addEventListener("change", uploadBackdrop);
-  $("removeBackdropBtn").addEventListener("click", removeBackdrop);
-
-  $("zoomSlider").addEventListener("input", event =>
-    updateZoom(event.target.value)
-  );
-
-  $("addTextBtn").addEventListener("click", addText);
-  $("addStickerBtn").addEventListener("click", addSticker);
-  $("elementUpload").addEventListener("change", uploadElement);
-
-  ["footer1", "footer2", "footer3"].forEach(id => {
-    $(id).addEventListener("input", updateFooter);
-  });
-
-  $("studioStrip").addEventListener("pointerdown", pointerDown);
-  $("studioStrip").addEventListener("pointermove", pointerMove);
-  $("studioStrip").addEventListener("pointerup", pointerUp);
-  $("studioStrip").addEventListener("pointercancel", pointerUp);
+  $("captureBtn").addEventListener("click", startPhotoSession);
 
   $("downloadStaticBtn").addEventListener("click", downloadStatic);
   $("downloadLiveBtn").addEventListener("click", downloadLive);
-  $("uploadBtn").addEventListener("click", uploadSession);
-  $("retakeBtn").addEventListener("click", retake);
+
+  $("uploadBtn").addEventListener("click", uploadToGallery);
+  $("retakeBtn").addEventListener("click", retakePhotos);
 }
 
-/* =========================================================
-   INITIALISE
-========================================================= */
+/* ---------- START APP ---------- */
 
-function initialise() {
-  try {
-    const saved = localStorage.getItem("persida12_default_template");
+async function initialise() {
+  template = getSavedTemplate();
 
-    if (saved) {
-      defaultTemplate = normaliseTemplate(JSON.parse(saved));
-    }
-  } catch (error) {
-    defaultTemplate = normaliseTemplate(ORIGINAL_TEMPLATE);
-  }
+  ensureSlots();
+  applyTemplateControls();
 
-  workingTemplate = normaliseTemplate(defaultTemplate);
-  activeSessionTemplate = normaliseTemplate(defaultTemplate);
+  bindNavigation();
+  bindStudioControls();
 
-  bindEvents();
-  showPage("homePage");
+  renderStudio();
+  showPage("home");
 
-  console.log("PERSIDA 12 Photobooth ready!");
+  console.log("PERSIDA 12 Photobooth is ready.");
 }
 
 document.addEventListener("DOMContentLoaded", initialise);
