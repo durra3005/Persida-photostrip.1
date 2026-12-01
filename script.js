@@ -176,33 +176,29 @@ function applyTemplateControls() {
 }
 
 function ensureSlots() {
-  if (!Array.isArray(template.slots)) template.slots = [];
+  
+function ensureSlots() {
+  if (!Array.isArray(template.slots)) {
+    template.slots = [];
+  }
 
   const oldSlots = template.slots.slice();
 
   template.slots = Array.from(
     { length: template.photoCount },
-    (_, index) => {
-      return oldSlots[index] || {
-        color: "#f3e6e9",
-        imageData: ""
-      };
+    (_, index) => oldSlots[index] || {
+      color: "#f3e6e9",
+      imageData: ""
     }
   );
 
-  slotImages = template.slots.map(slot => null);
+  if (!Array.isArray(slotImages)) {
+    slotImages = [];
+  }
 
-  template.slots.forEach((slot, index) => {
-    if (slot.imageData) {
-      const image = new Image();
-      image.onload = () => {
-        slotImages[index] = image;
-        renderStudio();
-      };
-      image.src = slot.imageData;
-    }
-  });
+  slotImages.length = template.photoCount;
 }
+
 
 /* ---------- PHOTO SLOT POSITIONS ---------- */
 
