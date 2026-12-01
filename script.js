@@ -1124,18 +1124,23 @@ async function captureStill() {
 
 /* ---------- RECORD A SHORT CLIP FOR EACH PHOTO ---------- */
 
+
 function chooseRecorderMime() {
   if (!window.MediaRecorder) return "";
 
   const types = [
     "video/mp4",
-    "video/webm;codecs=vp9",
     "video/webm;codecs=vp8",
     "video/webm"
   ];
 
-  return types.find(type => MediaRecorder.isTypeSupported(type)) || "";
+  if (!MediaRecorder.isTypeSupported) return "";
+
+  return types.find(type =>
+    MediaRecorder.isTypeSupported(type)
+  ) || "";
 }
+
 
 async function recordShortClip(seconds) {
   if (!cameraStream || !window.MediaRecorder) return null;
