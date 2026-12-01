@@ -921,28 +921,50 @@ function getSavedTemplate() {
 
 /* ---------- CAMERA ---------- */
 
+
 async function startCamera() {
   stopCamera();
 
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    throw new Error("Camera requires HTTPS or localhost.");
+  const video = $("cameraVideo");
+
+  if (!navigator.mediaDevices?.getUserMedia) {
+    throw new Error("Camera requires HTTPS or browser permission.");
   }
 
-  cameraStream = await navigator.mediaDevices.getUserMedia({
-    audio: true,
-    video: {
-      facingMode: "user",
-      width: { ideal: 1280 },
-      height: { ideal: 960 }
-    }
-  });
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: {
+        facingMode: "user",
+        width: { ideal: 1280 },
+        height: { ideal: 960 }
+      }
+    });
 
-  $("cameraVideo").srcObject = cameraStream;
-  await $("cameraVideo").play();
+    video.setAttribute("autoplay", "");
+    video.setAttribute("playsinline", "");
+    video.muted = true;
+    video.srcObject = cameraStream;
 
-  $("cameraStatus").textContent = "Camera ready. Press the button to begin.";
-  $("captureBtn").disabled = false;
+    await video.play();
+
+    $("cameraStatus").textContent =
+      "Camera ready. Press the button to begin.";
+
+    $("captureBtn").disabled = false;
+
+  } catch (error) {
+    console.error("Camera error:", error);
+
+    $("cameraStatus").textContent =
+      "Camera error: " + error.name +
+      ". Please allow camera access in Safari Settings.";
+
+    $("captureBtn").disabled = true;
+    throw error;
+  }
 }
+
 
 function stopCamera() {
   if (cameraStream) {
