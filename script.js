@@ -272,24 +272,32 @@ function roundedRectPath(ctx, x, y, w, h, radius) {
   ctx.closePath();
 }
 
+
 function coverImage(ctx, image, x, y, w, h) {
-  const scale = Math.max(w / image.width, h / image.height);
+  const sourceWidth =
+    image.videoWidth || image.naturalWidth || image.width;
+
+  const sourceHeight =
+    image.videoHeight || image.naturalHeight || image.height;
+
+  if (!sourceWidth || !sourceHeight) return;
+
+  const scale = Math.max(
+    w / sourceWidth,
+    h / sourceHeight
+  );
+
   const sw = w / scale;
   const sh = h / scale;
-  const sx = (image.width - sw) / 2;
-  const sy = (image.height - sh) / 2;
 
-  ctx.drawImage(image, sx, sy, sw, sh, x, y, w, h);
-}
+  const sx = (sourceWidth - sw) / 2;
+  const sy = (sourceHeight - sh) / 2;
 
-function getFilter() {
-  switch (template.photoFilter) {
-    case "soft": return "brightness(1.08) saturate(.85)";
-    case "warm": return "sepia(.18) saturate(1.15)";
-    case "bw": return "grayscale(1)";
-    case "vintage": return "sepia(.35) contrast(.9) saturate(.8)";
-    default: return "none";
-  }
+  ctx.drawImage(
+    image,
+    sx, sy, sw, sh,
+    x, y, w, h
+  );
 }
 
 /* ---------- BACKDROP DRAWING ---------- */
