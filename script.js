@@ -627,6 +627,7 @@ function renderSlotEditors() {
   });
 }
 
+
 function renderTextEditors() {
   const container = $("textEditors");
   container.innerHTML = "";
@@ -637,21 +638,60 @@ function renderTextEditors() {
 
     row.innerHTML = `
       <strong>TEXT ${index + 1}: ${escapeHTML(item.text)}</strong>
-      <button class="small-btn" type="button" data-delete-text="${index}">
-        DELETE TEXT
-      </button>
+      <div class="field">
+        <button class="small-btn" type="button"
+          data-edit-text="${index}">
+          EDIT TEXT
+        </button>
+        <button class="small-btn" type="button"
+          data-delete-text="${index}">
+          DELETE TEXT
+        </button>
+      </div>
     `;
 
     container.appendChild(row);
   });
 
+  container.querySelectorAll("[data-edit-text]").forEach(button => {
+    button.addEventListener("click", () => {
+      const index = Number(button.dataset.editText);
+      const item = template.texts[index];
+
+      selectedTextIndex = index;
+
+      $("newText").value = item.text;
+      $("newFont").value = item.font;
+      $("newSize").value = item.size;
+      $("newColor").value = item.color;
+
+      $("addTextBtn").textContent = "UPDATE TEXT";
+
+      $("newText").scrollIntoView({
+        behavior: "smooth",
+        block: "center"
+      });
+    });
+  });
+
   container.querySelectorAll("[data-delete-text]").forEach(button => {
     button.addEventListener("click", () => {
-      template.texts.splice(Number(button.dataset.deleteText), 1);
+      const index = Number(button.dataset.deleteText);
+
+      template.texts.splice(index, 1);
+
+      if (selectedTextIndex === index) {
+        selectedTextIndex = -1;
+        $("addTextBtn").textContent = "ADD TEXT TO STRIP";
+      } else if (selectedTextIndex > index) {
+        selectedTextIndex--;
+      }
+
       renderStudio();
     });
   });
 }
+
 
 function renderElementEditors() {
   const container = $("elementEditors");
