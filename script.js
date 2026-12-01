@@ -41,7 +41,6 @@ let dragOffset = { x: 0, y: 0 };
 let backdropImage = null;
 let slotImages = [];
 let elementImages = [];
-let selectedTextIndex = -1;
 
 /* ---------- DEFAULT DESIGN ---------- */
 
@@ -177,14 +176,7 @@ function applyTemplateControls() {
 }
 
 function ensureSlots() {
-  
-function ensureSlots() {
-  
-
-function ensureSlots() {
-  if (!Array.isArray(template.slots)) {
-    template.slots = [];
-  }
+  if (!Array.isArray(template.slots)) template.slots = [];
 
   const oldSlots = template.slots.slice();
 
@@ -198,32 +190,19 @@ function ensureSlots() {
     }
   );
 
-  if (!Array.isArray(slotImages)) {
-    slotImages = [];
-  }
-
-  slotImages.length = template.photoCount;
-}
-
-function loadSlotImages() {
-  slotImages = template.slots.map(() => null);
+  slotImages = template.slots.map(slot => null);
 
   template.slots.forEach((slot, index) => {
     if (slot.imageData) {
       const image = new Image();
-
       image.onload = () => {
         slotImages[index] = image;
         renderStudio();
       };
-
       image.src = slot.imageData;
     }
   });
 }
-
-
-
 
 /* ---------- PHOTO SLOT POSITIONS ---------- */
 
@@ -261,19 +240,6 @@ function getSlots() {
   }));
 }
 
-function getFilter() {
-  const filters = {
-    none: "none",
-    soft: "brightness(1.05) saturate(0.85)",
-    warm: "sepia(0.25) saturate(1.2)",
-    bw: "grayscale(1)",
-    vintage: "sepia(0.35) contrast(0.9) saturate(0.8)"
-  };
-
-  return filters[template.photoFilter] || "none";
-}
-
-
 /* ---------- IMAGE HELPERS ---------- */
 
 function loadImage(dataUrl) {
@@ -306,35 +272,24 @@ function roundedRectPath(ctx, x, y, w, h, radius) {
   ctx.closePath();
 }
 
-
-
 function coverImage(ctx, image, x, y, w, h) {
-  const sourceWidth =
-    image.videoWidth || image.naturalWidth || image.width;
-
-  const sourceHeight =
-    image.videoHeight || image.naturalHeight || image.height;
-
-  if (!sourceWidth || !sourceHeight) {
-    console.warn("Image dimensions not ready.");
-    return;
-  }
-
-  const scale = Math.max(
-    w / sourceWidth,
-    h / sourceHeight
-  );
-
+  const scale = Math.max(w / image.width, h / image.height);
   const sw = w / scale;
   const sh = h / scale;
-  const sx = (sourceWidth - sw) / 2;
-  const sy = (sourceHeight - sh) / 2;
+  const sx = (image.width - sw) / 2;
+  const sy = (image.height - sh) / 2;
 
-  ctx.drawImage(
-    image,
-    sx, sy, sw, sh,
-    x, y, w, h
-  );
+  ctx.drawImage(image, sx, sy, sw, sh, x, y, w, h);
+}
+
+function getFilter() {
+  switch (template.photoFilter) {
+    case "soft": return "brightness(1.08) saturate(.85)";
+    case "warm": return "sepia(.18) saturate(1.15)";
+    case "bw": return "grayscale(1)";
+    case "vintage": return "sepia(.35) contrast(.9) saturate(.8)";
+    default: return "none";
+  }
 }
 
 /* ---------- BACKDROP DRAWING ---------- */
@@ -672,7 +627,6 @@ function renderSlotEditors() {
   });
 }
 
-
 function renderTextEditors() {
   const container = $("textEditors");
   container.innerHTML = "";
@@ -683,60 +637,21 @@ function renderTextEditors() {
 
     row.innerHTML = `
       <strong>TEXT ${index + 1}: ${escapeHTML(item.text)}</strong>
-      <div class="field">
-        <button class="small-btn" type="button"
-          data-edit-text="${index}">
-          EDIT TEXT
-        </button>
-        <button class="small-btn" type="button"
-          data-delete-text="${index}">
-          DELETE TEXT
-        </button>
-      </div>
+      <button class="small-btn" type="button" data-delete-text="${index}">
+        DELETE TEXT
+      </button>
     `;
 
     container.appendChild(row);
   });
 
-  container.querySelectorAll("[data-edit-text]").forEach(button => {
-    button.addEventListener("click", () => {
-      const index = Number(button.dataset.editText);
-      const item = template.texts[index];
-
-      selectedTextIndex = index;
-
-      $("newText").value = item.text;
-      $("newFont").value = item.font;
-      $("newSize").value = item.size;
-      $("newColor").value = item.color;
-
-      $("addTextBtn").textContent = "UPDATE TEXT";
-
-      $("newText").scrollIntoView({
-        behavior: "smooth",
-        block: "center"
-      });
-    });
-  });
-
   container.querySelectorAll("[data-delete-text]").forEach(button => {
     button.addEventListener("click", () => {
-      const index = Number(button.dataset.deleteText);
-
-      template.texts.splice(index, 1);
-
-      if (selectedTextIndex === index) {
-        selectedTextIndex = -1;
-        $("addTextBtn").textContent = "ADD TEXT TO STRIP";
-      } else if (selectedTextIndex > index) {
-        selectedTextIndex--;
-      }
-
+      template.texts.splice(Number(button.dataset.deleteText), 1);
       renderStudio();
     });
   });
 }
-
 
 function renderElementEditors() {
   const container = $("elementEditors");
@@ -1006,50 +921,28 @@ function getSavedTemplate() {
 
 /* ---------- CAMERA ---------- */
 
-
 async function startCamera() {
   stopCamera();
 
-  const video = $("cameraVideo");
-
-  if (!navigator.mediaDevices?.getUserMedia) {
-    throw new Error("Camera requires HTTPS or browser permission.");
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    throw new Error("Camera requires HTTPS or localhost.");
   }
 
-  try {
-    cameraStream = await navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: {
-        facingMode: "user",
-        width: { ideal: 1280 },
-        height: { ideal: 960 }
-      }
-    });
+  cameraStream = await navigator.mediaDevices.getUserMedia({
+    audio: true,
+    video: {
+      facingMode: "user",
+      width: { ideal: 1280 },
+      height: { ideal: 960 }
+    }
+  });
 
-    video.setAttribute("autoplay", "");
-    video.setAttribute("playsinline", "");
-    video.muted = true;
-    video.srcObject = cameraStream;
+  $("cameraVideo").srcObject = cameraStream;
+  await $("cameraVideo").play();
 
-    await video.play();
-
-    $("cameraStatus").textContent =
-      "Camera ready. Press the button to begin.";
-
-    $("captureBtn").disabled = false;
-
-  } catch (error) {
-    console.error("Camera error:", error);
-
-    $("cameraStatus").textContent =
-      "Camera error: " + error.name +
-      ". Please allow camera access in Safari Settings.";
-
-    $("captureBtn").disabled = true;
-    throw error;
-  }
+  $("cameraStatus").textContent = "Camera ready. Press the button to begin.";
+  $("captureBtn").disabled = false;
 }
-
 
 function stopCamera() {
   if (cameraStream) {
@@ -1082,34 +975,8 @@ async function countdown(seconds) {
 
 /* ---------- CAPTURE STILL PHOTO ---------- */
 
-
-async function captureStill() {
+function captureStill() {
   const video = $("cameraVideo");
-
-  if (!video || !cameraStream) {
-    throw new Error("Camera stream is unavailable.");
-  }
-
-  if (video.readyState < 2) {
-    await new Promise((resolve, reject) => {
-      const timeout = setTimeout(
-        () => reject(new Error("Camera frame timeout.")),
-        5000
-      );
-
-      video.addEventListener("loadeddata", () => {
-        clearTimeout(timeout);
-        resolve();
-      }, { once: true });
-    });
-  }
-
-  const sourceWidth = video.videoWidth;
-  const sourceHeight = video.videoHeight;
-
-  if (!sourceWidth || !sourceHeight) {
-    throw new Error("Camera frame is empty.");
-  }
 
   const canvas = document.createElement("canvas");
   canvas.width = 1080;
@@ -1117,91 +984,55 @@ async function captureStill() {
 
   const ctx = canvas.getContext("2d");
 
-  const scale = Math.max(
-    canvas.width / sourceWidth,
-    canvas.height / sourceHeight
-  );
-
-  const sw = canvas.width / scale;
-  const sh = canvas.height / scale;
-  const sx = (sourceWidth - sw) / 2;
-  const sy = (sourceHeight - sh) / 2;
-
+  // Front camera preview is mirrored, so captured photo is mirrored too.
   ctx.translate(canvas.width, 0);
   ctx.scale(-1, 1);
+  coverImage(ctx, video, 0, 0, canvas.width, canvas.height);
 
-  ctx.drawImage(
-    video,
-    sx, sy, sw, sh,
-    0, 0, canvas.width, canvas.height
-  );
+  return new Promise(resolve => {
+    canvas.toBlob(blob => {
+      if (!blob) {
+        resolve(null);
+        return;
+      }
 
-  const blob = await new Promise((resolve, reject) => {
-    canvas.toBlob(result => {
-      if (result) resolve(result);
-      else reject(new Error("Photo creation failed."));
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.src = URL.createObjectURL(blob);
     }, "image/jpeg", 0.92);
   });
-
-  const url = URL.createObjectURL(blob);
-  const image = new Image();
-
-  await new Promise((resolve, reject) => {
-    image.onload = resolve;
-    image.onerror = reject;
-    image.src = url;
-  });
-
-  URL.revokeObjectURL(url);
-  return image;
 }
 
 /* ---------- RECORD A SHORT CLIP FOR EACH PHOTO ---------- */
-
 
 function chooseRecorderMime() {
   if (!window.MediaRecorder) return "";
 
   const types = [
     "video/mp4",
+    "video/webm;codecs=vp9",
     "video/webm;codecs=vp8",
     "video/webm"
   ];
 
-  if (!MediaRecorder.isTypeSupported) return "";
-
-  return types.find(type =>
-    MediaRecorder.isTypeSupported(type)
-  ) || "";
+  return types.find(type => MediaRecorder.isTypeSupported(type)) || "";
 }
 
-
-
 async function recordShortClip(seconds) {
-  if (!cameraStream || !window.MediaRecorder) {
-    return null;
-  }
+  if (!cameraStream || !window.MediaRecorder) return null;
 
   return new Promise(resolve => {
     let recorder;
-    let finished = false;
-
-    const finish = blob => {
-      if (finished) return;
-      finished = true;
-      resolve(blob);
-    };
 
     try {
       const mimeType = chooseRecorderMime();
-
       recorder = new MediaRecorder(
         cameraStream,
         mimeType ? { mimeType } : undefined
       );
     } catch (error) {
-      console.warn("Live recording unavailable:", error);
-      finish(null);
+      console.warn("Clip recording is unavailable.", error);
+      resolve(null);
       return;
     }
 
@@ -1213,32 +1044,24 @@ async function recordShortClip(seconds) {
       }
     };
 
-    recorder.onerror = () => finish(null);
+    recorder.onerror = () => resolve(null);
 
     recorder.onstop = () => {
       if (!chunks.length) {
-        finish(null);
+        resolve(null);
         return;
       }
 
-      finish(new Blob(chunks, {
-        type: recorder.mimeType || mimeType || "video/mp4"
+      resolve(new Blob(chunks, {
+        type: recorder.mimeType || "video/webm"
       }));
     };
 
-    try {
-      recorder.start();
+    recorder.start();
 
-      setTimeout(() => {
-        if (recorder.state !== "inactive") {
-          recorder.stop();
-        }
-      }, seconds * 1000);
-
-    } catch (error) {
-      console.warn("Recording failed:", error);
-      finish(null);
-    }
+    setTimeout(() => {
+      if (recorder.state !== "inactive") recorder.stop();
+    }, seconds * 1000);
   });
 }
 
@@ -1293,13 +1116,10 @@ async function startPhotoSession() {
     await createFinalResults();
     openResult();
   } catch (error) {
-    console.error("PHOTO SESSION ERROR:", error);
-
+    console.error(error);
     $("cameraStatus").textContent =
-      "ERROR: " + (error?.message || String(error));
-
+      "Something went wrong. Please try again.";
     $("captureBtn").disabled = false;
-
   } finally {
     recording = false;
     $("cameraCount").textContent = "";
@@ -1785,7 +1605,6 @@ async function initialise() {
   template = getSavedTemplate();
 
   ensureSlots();
-  loadSlotImages();
   applyTemplateControls();
 
   bindNavigation();
