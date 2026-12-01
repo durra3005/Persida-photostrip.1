@@ -273,6 +273,7 @@ function roundedRectPath(ctx, x, y, w, h, radius) {
 }
 
 
+
 function coverImage(ctx, image, x, y, w, h) {
   const sourceWidth =
     image.videoWidth || image.naturalWidth || image.width;
@@ -280,7 +281,10 @@ function coverImage(ctx, image, x, y, w, h) {
   const sourceHeight =
     image.videoHeight || image.naturalHeight || image.height;
 
-  if (!sourceWidth || !sourceHeight) return;
+  if (!sourceWidth || !sourceHeight) {
+    console.warn("Image dimensions not ready.");
+    return;
+  }
 
   const scale = Math.max(
     w / sourceWidth,
@@ -289,7 +293,6 @@ function coverImage(ctx, image, x, y, w, h) {
 
   const sw = w / scale;
   const sh = h / scale;
-
   const sx = (sourceWidth - sw) / 2;
   const sy = (sourceHeight - sh) / 2;
 
