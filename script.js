@@ -272,24 +272,35 @@ function roundedRectPath(ctx, x, y, w, h, radius) {
   ctx.closePath();
 }
 
+
+
 function coverImage(ctx, image, x, y, w, h) {
-  const scale = Math.max(w / image.width, h / image.height);
+  const sourceWidth =
+    image.videoWidth || image.naturalWidth || image.width;
+
+  const sourceHeight =
+    image.videoHeight || image.naturalHeight || image.height;
+
+  if (!sourceWidth || !sourceHeight) {
+    console.warn("Image dimensions not ready.");
+    return;
+  }
+
+  const scale = Math.max(
+    w / sourceWidth,
+    h / sourceHeight
+  );
+
   const sw = w / scale;
   const sh = h / scale;
-  const sx = (image.width - sw) / 2;
-  const sy = (image.height - sh) / 2;
+  const sx = (sourceWidth - sw) / 2;
+  const sy = (sourceHeight - sh) / 2;
 
-  ctx.drawImage(image, sx, sy, sw, sh, x, y, w, h);
-}
-
-function getFilter() {
-  switch (template.photoFilter) {
-    case "soft": return "brightness(1.08) saturate(.85)";
-    case "warm": return "sepia(.18) saturate(1.15)";
-    case "bw": return "grayscale(1)";
-    case "vintage": return "sepia(.35) contrast(.9) saturate(.8)";
-    default: return "none";
-  }
+  ctx.drawImage(
+    image,
+    sx, sy, sw, sh,
+    x, y, w, h
+  );
 }
 
 /* ---------- BACKDROP DRAWING ---------- */
@@ -627,6 +638,7 @@ function renderSlotEditors() {
   });
 }
 
+
 function renderTextEditors() {
   const container = $("textEditors");
   container.innerHTML = "";
@@ -637,21 +649,60 @@ function renderTextEditors() {
 
     row.innerHTML = `
       <strong>TEXT ${index + 1}: ${escapeHTML(item.text)}</strong>
-      <button class="small-btn" type="button" data-delete-text="${index}">
-        DELETE TEXT
-      </button>
+      <div class="field">
+        <button class="small-btn" type="button"
+          data-edit-text="${index}">
+          EDIT TEXT
+        </button>
+        <button class="small-btn" type="button"
+          data-delete-text="${index}">
+          DELETE TEXT
+        </button>
+      </div>
     `;
 
     container.appendChild(row);
   });
 
+  container.querySelectorAll("[data-edit-text]").forEach(button => {
+    button.addEventListener("click", () => {
+      const index = Number(button.dataset.editText);
+      const item = template.texts[index];
+
+      selectedTextIndex = index;
+
+      $("newText").value = item.text;
+      $("newFont").value = item.font;
+      $("newSize").value = item.size;
+      $("newColor").value = item.color;
+
+      $("addTextBtn").textContent = "UPDATE TEXT";
+
+      $("newText").scrollIntoView({
+        behavior: "smooth",
+        block: "center"
+      });
+    });
+  });
+
   container.querySelectorAll("[data-delete-text]").forEach(button => {
     button.addEventListener("click", () => {
-      template.texts.splice(Number(button.dataset.deleteText), 1);
+      const index = Number(button.dataset.deleteText);
+
+      template.texts.splice(index, 1);
+
+      if (selectedTextIndex === index) {
+        selectedTextIndex = -1;
+        $("addTextBtn").textContent = "ADD TEXT TO STRIP";
+      } else if (selectedTextIndex > index) {
+        selectedTextIndex--;
+      }
+
       renderStudio();
     });
   });
 }
+
 
 function renderElementEditors() {
   const container = $("elementEditors");
@@ -921,28 +972,50 @@ function getSavedTemplate() {
 
 /* ---------- CAMERA ---------- */
 
+
 async function startCamera() {
   stopCamera();
 
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    throw new Error("Camera requires HTTPS or localhost.");
+  const video = $("cameraVideo");
+
+  if (!navigator.mediaDevices?.getUserMedia) {
+    throw new Error("Camera requires HTTPS or browser permission.");
   }
 
-  cameraStream = await navigator.mediaDevices.getUserMedia({
-    audio: true,
-    video: {
-      facingMode: "user",
-      width: { ideal: 1280 },
-      height: { ideal: 960 }
-    }
-  });
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: {
+        facingMode: "user",
+        width: { ideal: 1280 },
+        height: { ideal: 960 }
+      }
+    });
 
-  $("cameraVideo").srcObject = cameraStream;
-  await $("cameraVideo").play();
+    video.setAttribute("autoplay", "");
+    video.setAttribute("playsinline", "");
+    video.muted = true;
+    video.srcObject = cameraStream;
 
-  $("cameraStatus").textContent = "Camera ready. Press the button to begin.";
-  $("captureBtn").disabled = false;
+    await video.play();
+
+    $("cameraStatus").textContent =
+      "Camera ready. Press the button to begin.";
+
+    $("captureBtn").disabled = false;
+
+  } catch (error) {
+    console.error("Camera error:", error);
+
+    $("cameraStatus").textContent =
+      "Camera error: " + error.name +
+      ". Please allow camera access in Safari Settings.";
+
+    $("captureBtn").disabled = true;
+    throw error;
+  }
 }
+
 
 function stopCamera() {
   if (cameraStream) {
@@ -975,8 +1048,34 @@ async function countdown(seconds) {
 
 /* ---------- CAPTURE STILL PHOTO ---------- */
 
-function captureStill() {
+
+async function captureStill() {
   const video = $("cameraVideo");
+
+  if (!video || !cameraStream) {
+    throw new Error("Camera stream is unavailable.");
+  }
+
+  if (video.readyState < 2) {
+    await new Promise((resolve, reject) => {
+      const timeout = setTimeout(
+        () => reject(new Error("Camera frame timeout.")),
+        5000
+      );
+
+      video.addEventListener("loadeddata", () => {
+        clearTimeout(timeout);
+        resolve();
+      }, { once: true });
+    });
+  }
+
+  const sourceWidth = video.videoWidth;
+  const sourceHeight = video.videoHeight;
+
+  if (!sourceWidth || !sourceHeight) {
+    throw new Error("Camera frame is empty.");
+  }
 
   const canvas = document.createElement("canvas");
   canvas.width = 1080;
@@ -984,23 +1083,43 @@ function captureStill() {
 
   const ctx = canvas.getContext("2d");
 
-  // Front camera preview is mirrored, so captured photo is mirrored too.
+  const scale = Math.max(
+    canvas.width / sourceWidth,
+    canvas.height / sourceHeight
+  );
+
+  const sw = canvas.width / scale;
+  const sh = canvas.height / scale;
+  const sx = (sourceWidth - sw) / 2;
+  const sy = (sourceHeight - sh) / 2;
+
   ctx.translate(canvas.width, 0);
   ctx.scale(-1, 1);
-  coverImage(ctx, video, 0, 0, canvas.width, canvas.height);
 
-  return new Promise(resolve => {
-    canvas.toBlob(blob => {
-      if (!blob) {
-        resolve(null);
-        return;
-      }
+  ctx.drawImage(
+    video,
+    sx, sy, sw, sh,
+    0, 0, canvas.width, canvas.height
+  );
 
-      const image = new Image();
-      image.onload = () => resolve(image);
-      image.src = URL.createObjectURL(blob);
+  const blob = await new Promise((resolve, reject) => {
+    canvas.toBlob(result => {
+      if (result) resolve(result);
+      else reject(new Error("Photo creation failed."));
     }, "image/jpeg", 0.92);
   });
+
+  const url = URL.createObjectURL(blob);
+  const image = new Image();
+
+  await new Promise((resolve, reject) => {
+    image.onload = resolve;
+    image.onerror = reject;
+    image.src = url;
+  });
+
+  URL.revokeObjectURL(url);
+  return image;
 }
 
 /* ---------- RECORD A SHORT CLIP FOR EACH PHOTO ---------- */
@@ -1584,27 +1703,19 @@ function retakePhotos() {
 /* ---------- INITIALISE BUTTONS ---------- */
 
 function bindNavigation() {
-  const buttons = {
-    openCameraBtn: openCamera,
-    openStudioBtn: openStudio,
-    studioBackBtn: openHome,
-    cameraBackBtn: openHome,
-    captureBtn: startPhotoSession,
-    downloadStaticBtn: downloadStatic,
-    downloadLiveBtn: downloadLive,
-    uploadBtn: uploadToGallery,
-    retakeBtn: retakePhotos
-  };
+  $("openCameraBtn").addEventListener("click", openCamera);
+  $("openStudioBtn").addEventListener("click", openStudio);
 
-  Object.entries(buttons).forEach(([id, action]) => {
-    const button = $(id);
+  $("studioBackBtn").addEventListener("click", openHome);
+  $("cameraBackBtn").addEventListener("click", openHome);
 
-    if (button) {
-      button.addEventListener("click", action);
-    } else {
-      console.warn("Button not found:", id);
-    }
-  });
+  $("captureBtn").addEventListener("click", startPhotoSession);
+
+  $("downloadStaticBtn").addEventListener("click", downloadStatic);
+  $("downloadLiveBtn").addEventListener("click", downloadLive);
+
+  $("uploadBtn").addEventListener("click", uploadToGallery);
+  $("retakeBtn").addEventListener("click", retakePhotos);
 }
 
 /* ---------- START APP ---------- */
@@ -1624,4 +1735,4 @@ async function initialise() {
   console.log("PERSIDA 12 Photobooth is ready.");
 }
 
-document.addEventListener("DOMContentLoaded", initialise);
+document.addEventListener("DOMContentLoaded", initialise);document.addEventListener("DOMContentLoaded", initialise);
