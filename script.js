@@ -1752,6 +1752,7 @@ async function initialise() {
   template = getSavedTemplate();
 
   ensureSlots();
+  loadSlotImages();
   applyTemplateControls();
 
   bindNavigation();
