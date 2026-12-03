@@ -152,6 +152,16 @@ function readStudioControls() {
   template.footer2 = $("footer2").value;
   template.footer3 = $("footer3").value;
 
+  if ($("footer1Size")) template.footer1Size = Number($("footer1Size").value || 34);
+  if ($("footer2Size")) template.footer2Size = Number($("footer2Size").value || 22);
+  if ($("footer3Size")) template.footer3Size = Number($("footer3Size").value || 20);
+  if ($("footer1Rotate")) template.footer1Rotate = Number($("footer1Rotate").value || 0);
+  if ($("footer2Rotate")) template.footer2Rotate = Number($("footer2Rotate").value || 0);
+  if ($("footer3Rotate")) template.footer3Rotate = Number($("footer3Rotate").value || 0);
+  if ($("footer1Font")) template.footer1Font = $("footer1Font").value;
+  if ($("footer2Font")) template.footer2Font = $("footer2Font").value;
+  if ($("footer3Font")) template.footer3Font = $("footer3Font").value;
+
   ensureSlots();
 }
 
