@@ -932,16 +932,15 @@ function bindStudioControls() {
   $("studioStrip").addEventListener("pointercancel", stopDrag);
 }
 
+// ✅ Had kawasan sekarang = SELURUH LEBAR TINGGI OUTPUT
 const ELEM_MIN_SIZE = 20;
 const ELEM_MAX_SIZE = 900;
 const HANDLE_SIZE = 28;
 const ROTATE_HANDLE_DISTANCE = 55;
 
-let selectedDragItem = null;
-let activeHandle = null;
-let dragOffset = { x: 0, y: 0 };
-let resizeStart = { x: 0, y: 0, startSize: 0, cx: 0, cy: 0 };
-let rotateStart = { x: 0, y: 0, startAngle: 0, cx: 0, cy: 0 };
+// Saiz kawasan penuh — di mana elemen boleh bergerak
+const EDIT_AREA_W = OUTPUT_W;   // 1080 — lebar penuh
+const EDIT_AREA_H = OUTPUT_H;   // 1920 — tinggi penuh
 
 function getItemBounds(item) {
   if (item.text !== undefined) {
