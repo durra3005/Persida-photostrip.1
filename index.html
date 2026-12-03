@@ -984,54 +984,79 @@ button:disabled { opacity:.5; cursor:not-allowed; }
 
           </div>
 
-                   <div class="tool-section">
-            <h3>Footer</h3>
-            <div class="field">
-              <label>FOOTER TEXT 1</label>
-              <input id="footer1" value="PERSIDA">
-            </div>
-            <div class="two-col">
-              <div class="field">
-                <label>FOOTER 1 — SAIZ (px)</label>
-                <input type="number" id="footer1Size" value="34" min="12" max="72">
-              </div>
-              <div class="field">
-                <label>FOOTER 1 — PUTAR (°)</label>
-                <input type="range" id="footer1Rotate" value="0" min="-45" max="45">
-              </div>
-            </div>
+                  <!-- FOOTER SETTINGS -->
+<div class="section">
+  <h3>FOOTER TEXT</h3>
 
-            <div class="field">
-              <label>FOOTER TEXT 2</label>
-              <input id="footer2" value="appreciation night with Persida 12">
-            </div>
-            <div class="two-col">
-              <div class="field">
-                <label>FOOTER 2 — SAIZ (px)</label>
-                <input type="number" id="footer2Size" value="22" min="12" max="60">
-              </div>
-              <div class="field">
-                <label>FOOTER 2 — PUTAR (°)</label>
-                <input type="range" id="footer2Rotate" value="0" min="-45" max="45">
-              </div>
-            </div>
+  <div class="field">
+    <label>Line 1:</label>
+    <input type="text" id="footer1">
+    <label>Font:</label>
+    <select id="footer1Font">
+      <option value="Georgia" selected>Georgia</option>
+      <option value="Arial">Arial</option>
+      <option value="Times New Roman">Times New Roman</option>
+      <option value="Verdana">Verdana</option>
+      <option value="Tahoma">Tahoma</option>
+      <option value="Courier New">Courier New</option>
+      <option value="Comic Sans MS">Comic Sans MS</option>
+      <option value="Impact">Impact</option>
+    </select>
+    <label>Size:</label>
+    <input type="number" id="footer1Size" value="34" min="10" max="100">
+    <label>Rotate:</label>
+    <input type="range" id="footer1Rotate" min="-180" max="360" value="0">
+    <span id="footer1RotateVal">0°</span>
+    <label>Colour:</label>
+    <input type="color" id="footer1Color" value="#8f6a78">
+  </div>
 
-            <div class="field">
-              <label>FOOTER TEXT 3</label>
-              <input id="footer3" value="17.11.2026">
-            </div>
-            <div class="two-col">
-              <div class="field">
-                <label>FOOTER 3 — SAIZ (px)</label>
-                <input type="number" id="footer3Size" value="20" min="12" max="60">
-              </div>
-              <div class="field">
-                <label>FOOTER 3 — PUTAR (°)</label>
-                <input type="range" id="footer3Rotate" value="0" min="-45" max="45">
+  <div class="field">
+    <label>Line 2:</label>
+    <input type="text" id="footer2">
+    <label>Font:</label>
+    <select id="footer2Font">
+      <option value="Georgia" selected>Georgia</option>
+      <option value="Arial">Arial</option>
+      <option value="Times New Roman">Times New Roman</option>
+      <option value="Verdana">Verdana</option>
+      <option value="Tahoma">Tahoma</option>
+      <option value="Courier New">Courier New</option>
+      <option value="Comic Sans MS">Comic Sans MS</option>
+      <option value="Impact">Impact</option>
+    </select>
+    <label>Size:</label>
+    <input type="number" id="footer2Size" value="22" min="10" max="100">
+    <label>Rotate:</label>
+    <input type="range" id="footer2Rotate" min="-180" max="360" value="0">
+    <span id="footer2RotateVal">0°</span>
+    <label>Colour:</label>
+    <input type="color" id="footer2Color" value="#8f6a78">
+  </div>
 
-            </div>
-
-          </div>
+  <div class="field">
+    <label>Line 3:</label>
+    <input type="text" id="footer3">
+    <label>Font:</label>
+    <select id="footer3Font">
+      <option value="Georgia" selected>Georgia</option>
+      <option value="Arial">Arial</option>
+      <option value="Times New Roman">Times New Roman</option>
+      <option value="Verdana">Verdana</option>
+      <option value="Tahoma">Tahoma</option>
+      <option value="Courier New">Courier New</option>
+      <option value="Comic Sans MS">Comic Sans MS</option>
+      <option value="Impact">Impact</option>
+    </select>
+    <label>Size:</label>
+    <input type="number" id="footer3Size" value="20" min="10" max="100">
+    <label>Rotate:</label>
+    <input type="range" id="footer3Rotate" min="-180" max="360" value="0">
+    <span id="footer3RotateVal">0°</span>
+    <label>Colour:</label>
+    <input type="color" id="footer3Color" value="#8f6a78">
+  </div>
+</div>
 
         </div>
 
