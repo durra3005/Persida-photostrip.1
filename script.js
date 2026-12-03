@@ -1077,8 +1077,9 @@ function moveDrag(event) {
   const item = selectedDragItem.item;
 
   if (activeHandle === "move") {
-    item.x = Math.max(20, Math.min(STRIP_W - 20, x - dragOffset.x));
-    item.y = Math.max(20, Math.min(STRIP_H - 20, y - dragOffset.y));
+    // ✅ SEKARANG BOLEH GERAK KE SELURUH AREA — LUAR STRIP PUN BOLEH!
+    item.x = Math.max(10, Math.min(STRIP_W - 10, x - dragOffset.x));
+    item.y = Math.max(10, Math.min(STRIP_H - 10, y - dragOffset.y));
   }
   else if (activeHandle === "resize" && item.size !== undefined) {
     const dx = x - resizeStart.cx;
