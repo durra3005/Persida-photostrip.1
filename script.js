@@ -1783,4 +1783,4 @@ async function initialise() {
   console.log("PERSIDA 12 Photobooth is ready.");
 }
 
-document.addEventListener("DOMContentLoaded", initialise);document.addEventListener("DOMContentLoaded", initialise);
+document.addEventListener("DOMContentLoaded", initialise)
