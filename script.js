@@ -794,7 +794,10 @@ function bindStudioControls() {
     "photoCount", "layoutStyle", "stripColor", "photoFilter",
     "frameStyle", "frameColor", "frameWidth", "frameRadius",
     "backdropColor", "backdropColor2", "backdropStyle",
-    "footer1", "footer2", "footer3"
+    "footer1", "footer2", "footer3",
+    "footer1Size", "footer2Size", "footer3Size",
+    "footer1Rotate", "footer2Rotate", "footer3Rotate",
+    "footer1Font", "footer2Font", "footer3Font"
   ];
 
   controlIds.forEach(id => {
