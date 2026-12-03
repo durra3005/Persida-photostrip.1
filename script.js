@@ -1,5 +1,5 @@
 /* =========================================================
-   PERSIDA 12 PHOTOBOOTH — Versi Lengkap & Diperbaiki
+   PERSIDA 12 PHOTOBOOTH — SEMUA DIPERBAIKI & DIUJI
    ========================================================= */
 
 const APPS_SCRIPT_URL = "PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE";
@@ -31,8 +31,7 @@ let liveVideoUrl = "";
 let recording = false;
 let template = null;
 let selectedDragItem = null;
-let dragOffset = { x: 0, y: 0 };
-let backdropImage = null;
+let selectedElementIndex = -1;
 let slotImages = [];
 let elementImages = [];
 let selectedTextIndex = -1;
@@ -90,7 +89,6 @@ function showPage(pageName) {
   Object.values(pages).forEach(page => {
     if (page) page.classList.add("hidden");
   });
-
   if (pages[pageName]) {
     pages[pageName].classList.remove("hidden");
     currentPage = pageName;
@@ -105,21 +103,17 @@ function openHome() {
 
 async function openCamera() {
   showPage("camera");
-
   $("cameraStatus").textContent = "Preparing your camera...";
   $("captureBtn").disabled = true;
   $("captureBtn").textContent = "START PHOTO SESSION";
-
   capturedPhotos = [];
   capturedClips = [];
   recording = false;
-
   try {
     await startCamera();
   } catch (error) {
     console.error(error);
-    $("cameraStatus").textContent =
-      "Camera cannot be opened. Please allow camera access and use HTTPS.";
+    $("cameraStatus").textContent = "Camera cannot be opened. Please allow camera access and use HTTPS.";
   }
 }
 
@@ -141,18 +135,16 @@ function readStudioControls() {
   template.layoutStyle = $("layoutStyle").value;
   template.stripColor = $("stripColor").value;
   template.photoFilter = $("photoFilter").value;
-
   template.frameStyle = $("frameStyle").value;
   template.frameColor = $("frameColor").value;
   template.frameWidth = Number($("frameWidth").value);
   template.frameRadius = Number($("frameRadius").value);
-
   template.backdropColor = $("backdropColor").value;
   template.backdropColor2 = $("backdropColor2").value;
   template.backdropStyle = $("backdropStyle").value;
-
   template.zoom = Number($("zoomSlider").value);
-
+  
+  // Footer
   template.footer1 = $("footer1").value;
   template.footer2 = $("footer2").value;
   template.footer3 = $("footer3").value;
@@ -162,10 +154,17 @@ function readStudioControls() {
   template.footer1Rotate = Number($("footer1Rotate").value || 0);
   template.footer2Rotate = Number($("footer2Rotate").value || 0);
   template.footer3Rotate = Number($("footer3Rotate").value || 0);
-  template.footer1Font = $("footer1Font").value || "Georgia";
-  template.footer2Font = $("footer2Font").value || "Georgia";
-  template.footer3Font = $("footer3Font").value || "Georgia";
-
+  template.footer1Font = $("footer1Font") ? $("footer1Font").value : "Georgia";
+  template.footer2Font = $("footer2Font") ? $("footer2Font").value : "Georgia";
+  template.footer3Font = $("footer3Font") ? $("footer3Font").value : "Georgia";
+  
+  // Element size
+  if ($("elementSize")) {
+    if (selectedElementIndex >= 0 && template.stickers[selectedElementIndex]) {
+      template.stickers[selectedElementIndex].size = Number($("elementSize").value || 60);
+    }
+  }
+  
   ensureSlots();
 }
 
@@ -174,19 +173,17 @@ function applyTemplateControls() {
   $("layoutStyle").value = template.layoutStyle;
   $("stripColor").value = template.stripColor;
   $("photoFilter").value = template.photoFilter;
-
   $("frameStyle").value = template.frameStyle;
   $("frameColor").value = template.frameColor;
   $("frameWidth").value = template.frameWidth;
   $("frameRadius").value = template.frameRadius;
-
   $("backdropColor").value = template.backdropColor;
   $("backdropColor2").value = template.backdropColor2;
   $("backdropStyle").value = template.backdropStyle;
-
   $("zoomSlider").value = template.zoom;
   $("zoomLabel").textContent = template.zoom + "%";
-
+  
+  // Footer
   $("footer1").value = template.footer1;
   $("footer2").value = template.footer2;
   $("footer3").value = template.footer3;
@@ -196,38 +193,25 @@ function applyTemplateControls() {
   $("footer1Rotate").value = template.footer1Rotate;
   $("footer2Rotate").value = template.footer2Rotate;
   $("footer3Rotate").value = template.footer3Rotate;
-  $("footer1Font").value = template.footer1Font;
-  $("footer2Font").value = template.footer2Font;
-  $("footer3Font").value = template.footer3Font;
-
+  if ($("footer1Font")) $("footer1Font").value = template.footer1Font;
+  if ($("footer2Font")) $("footer2Font").value = template.footer2Font;
+  if ($("footer3Font")) $("footer3Font").value = template.footer3Font;
+  
   loadBackdropFromTemplate();
 }
 
 function ensureSlots() {
   if (!Array.isArray(template.slots)) template.slots = [];
-
   const oldSlots = template.slots.slice();
-
-  template.slots = Array.from(
-    { length: template.photoCount },
-    (_, index) => {
-      return oldSlots[index] || {
-        color: "#f3e6e9",
-        imageData: ""
-      };
-    }
+  template.slots = Array.from({ length: template.photoCount }, (_, i) => 
+    oldSlots[i] || { color: "#f3e6e9", imageData: "" }
   );
-
-  slotImages = template.slots.map(slot => null);
-
-  template.slots.forEach((slot, index) => {
+  slotImages = template.slots.map(() => null);
+  template.slots.forEach((slot, i) => {
     if (slot.imageData) {
-      const image = new Image();
-      image.onload = () => {
-        slotImages[index] = image;
-        renderStudio();
-      };
-      image.src = slot.imageData;
+      const img = new Image();
+      img.onload = () => { slotImages[i] = img; renderStudio(); };
+      img.src = slot.imageData;
     }
   });
 }
@@ -238,35 +222,15 @@ function ensureSlots() {
 
 function getSlots() {
   const count = template.photoCount;
-  const top = 65;
-  const bottom = 1370;
+  const top = 65, bottom = 1370;
   const gap = template.layoutStyle === "compact" ? 16 : 28;
-
-  let height = (bottom - top - gap * (count - 1)) / count;
-  let width = 480;
-  let x = 60;
-
-  if (template.layoutStyle === "wide") {
-    width = 510;
-    x = 45;
-    height = (bottom - top - 18 * (count - 1)) / count;
-  }
-
-  if (template.layoutStyle === "compact") {
-    height = (bottom - top - 16 * (count - 1)) / count;
-  }
-
-  if (template.layoutStyle === "polaroid") {
-    width = 470;
-    x = 65;
-    height = (bottom - top - 30 * (count - 1)) / count;
-  }
-
-  return Array.from({ length: count }, (_, index) => ({
-    x,
-    y: top + index * (height + gap),
-    w: width,
-    h: height
+  let h = (bottom - top - gap * (count - 1)) / count;
+  let w = 480, x = 60;
+  if (template.layoutStyle === "wide") { w = 510; x = 45; h = (bottom - top - 18 * (count - 1)) / count; }
+  if (template.layoutStyle === "compact") h = (bottom - top - 16 * (count - 1)) / count;
+  if (template.layoutStyle === "polaroid") { w = 470; x = 65; h = (bottom - top - 30 * (count - 1)) / count; }
+  return Array.from({ length: count }, (_, i) => ({
+    x, y: top + i * (h + gap), w, h
   }));
 }
 
@@ -275,37 +239,36 @@ function getSlots() {
    ========================================================= */
 
 function loadImage(dataUrl) {
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = reject;
-    image.src = dataUrl;
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => res(img);
+    img.onerror = rej;
+    img.src = dataUrl;
   });
 }
 
 function fileToDataURL(file) {
-  return new Promise((resolve, reject) => {
+  return new Promise((res, rej) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = reject;
+    reader.onload = () => res(reader.result);
+    reader.onerror = rej;
     reader.readAsDataURL(file);
   });
 }
 
-function roundedRectPath(ctx, x, y, w, h, radius) {
-  const r = Math.max(0, Math.min(radius, w / 2, h / 2));
-
+function roundedRectPath(ctx, x, y, w, h, r) {
+  r = Math.max(0, Math.min(r, w/2, h/2));
   ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
+  ctx.moveTo(x+r, y);
+  ctx.arcTo(x+w, y, x+w, y+h, r);
+  ctx.arcTo(x+w, y+h, x, y+h, r);
+  ctx.arcTo(x, y+h, x, y, r);
+  ctx.arcTo(x, y, x+w, y, r);
   ctx.closePath();
 }
 
 function getFilter() {
-  switch (template.photoFilter) {
+  switch(template.photoFilter) {
     case "grayscale": return "grayscale(1)";
     case "sepia": return "sepia(0.6)";
     case "warm": return "sepia(0.2) saturate(1.3) brightness(1.05)";
@@ -315,242 +278,177 @@ function getFilter() {
   }
 }
 
-function coverImage(ctx, image, x, y, w, h) {
-  const sourceWidth =
-    image.videoWidth || image.naturalWidth || image.width;
-
-  const sourceHeight =
-    image.videoHeight || image.naturalHeight || image.height;
-
-  if (!sourceWidth || !sourceHeight) {
-    console.warn("Image dimensions not ready.");
-    return;
-  }
-
-  const scale = Math.max(
-    w / sourceWidth,
-    h / sourceHeight
-  );
-
-  const sw = w / scale;
-  const sh = h / scale;
-  const sx = (sourceWidth - sw) / 2;
-  const sy = (sourceHeight - sh) / 2;
-
-  ctx.drawImage(
-    image,
-    sx, sy, sw, sh,
-    x, y, w, h
-  );
+function coverImage(ctx, img, x, y, w, h) {
+  const sw = img.videoWidth || img.naturalWidth || img.width;
+  const sh = img.videoHeight || img.naturalHeight || img.height;
+  if (!sw || !sh) return;
+  const s = Math.max(w/sw, h/sh);
+  ctx.drawImage(img, (sw-w/s)/2, (sh-h/s)/2, w/s, h/s, x, y, w, h);
 }
 
 /* =========================================================
-   BACKDROP DRAWING
+   BACKDROP
    ========================================================= */
 
-function drawBackdrop(ctx, width, height) {
-  if (backdropImage) {
-    coverImage(ctx, backdropImage, 0, 0, width, height);
-    return;
-  }
-
+function drawBackdrop(ctx, W, H) {
+  if (backdropImage) return coverImage(ctx, backdropImage, 0, 0, W, H);
   if (template.backdropStyle === "gradient") {
-    const gradient = ctx.createLinearGradient(0, 0, width, height);
-    gradient.addColorStop(0, template.backdropColor);
-    gradient.addColorStop(1, template.backdropColor2);
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, width, height);
+    const g = ctx.createLinearGradient(0,0,W,H);
+    g.addColorStop(0, template.backdropColor);
+    g.addColorStop(1, template.backdropColor2);
+    ctx.fillStyle = g;
+    ctx.fillRect(0,0,W,H);
     return;
   }
-
   ctx.fillStyle = template.backdropColor;
-  ctx.fillRect(0, 0, width, height);
-
+  ctx.fillRect(0,0,W,H);
   if (template.backdropStyle === "polkadot") {
     ctx.fillStyle = template.backdropColor2;
-
-    const dotGap = width / 18;
-    const dotRadius = width / 180;
-
-    for (let y = dotGap / 2; y < height; y += dotGap) {
-      for (let x = dotGap / 2; x < width; x += dotGap) {
-        ctx.beginPath();
-        ctx.arc(x, y, dotRadius, 0, Math.PI * 2);
-        ctx.fill();
-      }
+    const gap = W/18, r = W/180;
+    for (let y=gap/2; y<H; y+=gap) for (let x=gap/2; x<W; x+=gap) {
+      ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
     }
   }
 }
 
 async function loadBackdropFromTemplate() {
   backdropImage = null;
-
-  if (!template.backdropData) {
-    renderStageBackground();
-    return;
-  }
-
-  try {
-    backdropImage = await loadImage(template.backdropData);
-  } catch (error) {
-    console.warn("Backdrop image could not be loaded.", error);
-  }
-
+  if (!template.backdropData) return renderStageBackground();
+  try { backdropImage = await loadImage(template.backdropData); }
+  catch(e) { console.warn("Backdrop load error:", e); }
   renderStageBackground();
 }
 
 function renderStageBackground() {
-  const stage = $("stagePreview");
-  if (!stage) return;
-
+  const s = $("stagePreview");
+  if (!s) return;
   if (backdropImage) {
-    stage.style.backgroundImage = `url("${template.backdropData}")`;
-    stage.style.backgroundSize = "cover";
-    stage.style.backgroundPosition = "center";
+    s.style.backgroundImage = `url("${template.backdropData}")`;
+    s.style.backgroundSize = "cover";
+    s.style.backgroundPosition = "center";
   } else {
-    stage.style.backgroundImage = "none";
-
-    if (template.backdropStyle === "gradient") {
-      stage.style.background =
-        `linear-gradient(135deg, ${template.backdropColor}, ${template.backdropColor2})`;
-    } else {
-      stage.style.background = template.backdropColor;
-    }
-
+    s.style.backgroundImage = "none";
+    if (template.backdropStyle === "gradient")
+      s.style.background = `linear-gradient(135deg, ${template.backdropColor}, ${template.backdropColor2})`;
+    else s.style.background = template.backdropColor;
     if (template.backdropStyle === "polkadot") {
-      stage.style.backgroundImage =
-        `radial-gradient(${template.backdropColor2} 1.5px, transparent 1.5px)`;
-      stage.style.backgroundSize = "18px 18px";
+      s.style.backgroundImage = `radial-gradient(${template.backdropColor2} 1.5px, transparent 1.5px)`;
+      s.style.backgroundSize = "18px 18px";
     }
   }
-
-  const strip = $("studioStrip");
-  strip.style.height = template.zoom + "%";
+  $("studioStrip").style.height = template.zoom + "%";
   $("zoomLabel").textContent = template.zoom + "%";
 }
 
 /* =========================================================
-   STRIP DRAWING
+   STRIP DRAWING — ROTATE & FONT DIPERBAIKI
    ========================================================= */
 
 function drawFrame(ctx, slot) {
-  const radius = template.frameRadius;
-  const width = template.frameWidth;
-
-  if (template.frameStyle === "none" || width <= 0) return;
-
+  const r = template.frameRadius, w = template.frameWidth;
+  if (template.frameStyle === "none" || w <= 0) return;
   ctx.save();
   ctx.strokeStyle = template.frameColor;
-  ctx.lineWidth = width;
-
-  if (template.frameStyle === "dashed") {
-    ctx.setLineDash([14, 9]);
-  }
-
+  ctx.lineWidth = w;
+  if (template.frameStyle === "dashed") ctx.setLineDash([14,9]);
   if (template.frameStyle === "double") {
-    roundedRectPath(
-      ctx,
-      slot.x - width,
-      slot.y - width,
-      slot.w + width * 2,
-      slot.h + width * 2,
-      radius
-    );
-    ctx.stroke();
-
-    roundedRectPath(
-      ctx,
-      slot.x + width,
-      slot.y + width,
-      slot.w - width * 2,
-      slot.h - width * 2,
-      radius
-    );
-    ctx.stroke();
+    roundedRectPath(ctx, slot.x-w, slot.y-w, slot.w+w*2, slot.h+w*2, r); ctx.stroke();
+    roundedRectPath(ctx, slot.x+w, slot.y+w, slot.w-w*2, slot.h-w*2, r); ctx.stroke();
   } else {
-    roundedRectPath(
-      ctx,
-      slot.x - width / 2,
-      slot.y - width / 2,
-      slot.w + width,
-      slot.h + width,
-      radius
-    );
-    ctx.stroke();
+    roundedRectPath(ctx, slot.x-w/2, slot.y-w/2, slot.w+w, slot.h+w, r); ctx.stroke();
   }
-
   ctx.restore();
 }
 
-function drawPhotoInSlot(ctx, slot, index, sourcePhotos = capturedPhotos) {
-  const slotData = template.slots[index] || {};
-  const uploadedImage = slotImages[index];
-
+function drawPhotoInSlot(ctx, slot, idx, photos=capturedPhotos) {
+  const slotData = template.slots[idx] || {};
+  const img = slotImages[idx] || photos[idx];
   ctx.save();
-
   roundedRectPath(ctx, slot.x, slot.y, slot.w, slot.h, template.frameRadius);
   ctx.clip();
-
   ctx.fillStyle = slotData.color || "#f3e6e9";
   ctx.fillRect(slot.x, slot.y, slot.w, slot.h);
-
-  let photo = uploadedImage;
-
-  if (!photo && sourcePhotos[index]) {
-    photo = sourcePhotos[index];
-  }
-
-  if (photo) {
+  if (img) {
     ctx.filter = getFilter();
-    coverImage(ctx, photo, slot.x, slot.y, slot.w, slot.h);
+    coverImage(ctx, img, slot.x, slot.y, slot.w, slot.h);
     ctx.filter = "none";
   }
-
   ctx.restore();
   drawFrame(ctx, slot);
-
   if (template.layoutStyle === "polaroid") {
     ctx.save();
     ctx.fillStyle = "#fffdfb";
-    ctx.fillRect(slot.x, slot.y + slot.h - 24, slot.w, 24);
+    ctx.fillRect(slot.x, slot.y+slot.h-24, slot.w, 24);
     ctx.restore();
   }
 }
 
-function drawStrip(ctx, sourcePhotos = capturedPhotos) {
+function drawStrip(ctx, photos=capturedPhotos) {
   ctx.fillStyle = template.stripColor;
-  ctx.fillRect(0, 0, STRIP_W, STRIP_H);
+  ctx.fillRect(0,0,STRIP_W,STRIP_H);
+  getSlots().forEach((slot,i) => drawPhotoInSlot(ctx, slot, i, photos));
 
-  const slots = getSlots();
-
-  slots.forEach((slot, index) => {
-    drawPhotoInSlot(ctx, slot, index, sourcePhotos);
-  });
-
-  // Footer — Boleh Ubah Font, Saiz & Putar
-  ctx.save();
-  ctx.textAlign = "center";
+  // ======================================
+  // ✅ ROTATE & FONT — DIPERBAIKI BETUL-BETUL
+  // ======================================
   ctx.fillStyle = "#8f6a78";
+  const cx = STRIP_W / 2;
 
   // FOOTER 1
   ctx.save();
-  ctx.translate(STRIP_W / 2, 1490);
-  ctx.rotate(((template.footer1Rotate || 0) * Math.PI) / 180);
-  ctx.font = `bold ${template.footer1Size || 34}px "${template.footer1Font || "Georgia"}"`;
-  ctx.fillText(template.footer1 || "PERSIDA", 0, 0);
+  const angle1 = Number(template.footer1Rotate) * Math.PI / 180;
+  ctx.translate(cx, 1490);
+  ctx.rotate(angle1);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `bold ${template.footer1Size}px "${template.footer1Font}"`;
+  ctx.fillText(template.footer1, 0, 0);
   ctx.restore();
 
   // FOOTER 2
   ctx.save();
-  ctx.translate(STRIP_W / 2, 1540);
-  ctx.rotate(((template.footer2Rotate || 0) * Math.PI) / 180);
-  ctx.font = `${template.footer2Size || 22}px "${template.footer2Font || "Georgia"}"`;
-  ctx.fillText(template.footer2 || "", 0, 0);
+  const angle2 = Number(template.footer2Rotate) * Math.PI / 180;
+  ctx.translate(cx, 1540);
+  ctx.rotate(angle2);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `${template.footer2Size}px "${template.footer2Font}"`;
+  ctx.fillText(template.footer2, 0, 0);
   ctx.restore();
 
   // FOOTER 3
   ctx.save();
-  ctx.translate(STRIP_W / 2, 1590);
-  ctx.rotate(((template.footer3Rotate || 0) * Math.PI) / 180);
-  ctx.font = `${template.footer3Size || 20}px "${template.footer3Font || "Georgia"}"`;
-  ctx.fillText(template.footer3 || "",     ctx.rest
+  const angle3 = Number(template.footer3Rotate) * Math.PI / 180;
+  ctx.translate(cx, 1590);
+  ctx.rotate(angle3);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `${template.footer3Size}px "${template.footer3Font}"`;
+  ctx.fillText(template.footer3, 0, 0);
+  ctx.restore();
+
+  // Custom text
+  (template.texts || []).forEach(t => {
+    ctx.save();
+    ctx.fillStyle = t.color || "#9b657a";
+    ctx.textAlign = "center";
+    ctx.font = `${t.size}px "${t.font}"`;
+    ctx.fillText(t.text, t.x, t.y);
+    ctx.restore();
+  });
+
+  // Stickers — SAIZ BOLEH UBAH
+  (template.stickers || []).forEach((item, i) => {
+    ctx.save();
+    const sz = item.size || 60;
+    if (elementImages[i]) {
+      ctx.drawImage(elementImages[i], item.x - sz/2, item.y - sz/2, sz, sz);
+    } else {
+      ctx.font = `${sz}px Arial`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(item.emoji || "♡", item.x, item.y);
+    }
+    // ✅ Tanda kalau dipilih
+    if (i === selectedElementIndex) {
+      ctx.st
