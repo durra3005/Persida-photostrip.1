@@ -920,6 +920,31 @@ function bindStudioControls() {
   $("studioStrip").addEventListener("pointercancel", stopDrag);
 }
 
+const ELEM_MIN_SIZE = 30;
+const ELEM_MAX_W = STRIP_W;
+const ELEM_MAX_H = STRIP_H;
+const HANDLE_SIZE = 24;
+const ROTATE_HANDLE_DISTANCE = 50;
+
+function getItemBounds(item) {
+  if (item.text !== undefined) {
+    return {
+      x: item.x - 150,
+      y: item.y - item.size / 2,
+      w: 300,
+      h: item.size * 1.2
+    };
+  } else {
+    const s = item.size || 100;
+    return {
+      x: item.x - s / 2,
+      y: item.y - s / 2,
+      w: s,
+      h: s
+    };
+  }
+}
+
 function startDrag(event) {
   const canvas = $("studioStrip");
   const rect = canvas.getBoundingClientRect();
@@ -927,27 +952,57 @@ function startDrag(event) {
   const x = (event.clientX - rect.left) * STRIP_W / rect.width;
   const y = (event.clientY - rect.top) * STRIP_H / rect.height;
 
-  let nearest = null;
-  let nearestDistance = 100;
+  selectedDragItem = null;
+  activeHandle = null;
 
-  template.texts.forEach((item, index) => {
-    const distance = Math.hypot(item.x - x, item.y - y);
-    if (distance < nearestDistance) {
-      nearest = { type: "text", index };
-      nearestDistance = distance;
+  const allItems = [
+    ...template.stickers.map((s, i) => ({ type: "sticker", index: i, item: s })),
+    ...template.texts.map((t, i) => ({ type: "text", index: i, item: t }))
+  ];
+
+  for (const entry of allItems) {
+    const b = getItemBounds(entry.item);
+
+    const rotateHandleX = b.x + b.w + ROTATE_HANDLE_DISTANCE;
+    const rotateHandleY = b.y;
+    if (Math.hypot(x - rotateHandleX, y - rotateHandleY) < HANDLE_SIZE) {
+      activeHandle = "rotate";
+      selectedDragItem = entry;
+      rotateStart = {
+        x, y,
+        angle: entry.item.rotate || 0,
+        cx: entry.item.x,
+        cy: entry.item.y
+      };
+      canvas.setPointerCapture(event.pointerId);
+      return;
     }
-  });
 
-  template.stickers.forEach((item, index) => {
-    const distance = Math.hypot(item.x - x, item.y - y);
-    if (distance < nearestDistance) {
-      nearest = { type: "sticker", index };
-      nearestDistance = distance;
+    const resizeHandleX = b.x + b.w;
+    const resizeHandleY = b.y + b.h;
+    if (Math.hypot(x - resizeHandleX, y - resizeHandleY) < HANDLE_SIZE) {
+      activeHandle = "resize";
+      selectedDragItem = entry;
+      const s = entry.item.size || 100;
+      resizeStart = {
+        x, y,
+        startSize: s
+      };
+      canvas.setPointerCapture(event.pointerId);
+      return;
     }
-  });
 
-  selectedDragItem = nearest;
-  if (selectedDragItem) canvas.setPointerCapture(event.pointerId);
+    if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) {
+      activeHandle = "move";
+      selectedDragItem = entry;
+      dragOffset = {
+        x: x - entry.item.x,
+        y: y - entry.item.y
+      };
+      canvas.setPointerCapture(event.pointerId);
+      return;
+    }
+  }
 }
 
 function moveDrag(event) {
@@ -959,20 +1014,32 @@ function moveDrag(event) {
   const x = (event.clientX - rect.left) * STRIP_W / rect.width;
   const y = (event.clientY - rect.top) * STRIP_H / rect.height;
 
-  const item = selectedDragItem.type === "text"
-    ? template.texts[selectedDragItem.index]
-    : template.stickers[selectedDragItem.index];
+  const item = selectedDragItem.item;
 
-  item.x = Math.max(0, Math.min(STRIP_W, x));
-  item.y = Math.max(0, Math.min(STRIP_H, y));
+  if (activeHandle === "move") {
+    item.x = Math.max(0, Math.min(STRIP_W, x - dragOffset.x));
+    item.y = Math.max(0, Math.min(STRIP_H, y - dragOffset.y));
+  }
+  else if (activeHandle === "resize" && item.size !== undefined) {
+    const dx = x - resizeStart.x;
+    const dy = y - resizeStart.y;
+    const scaleFactor = 1 + (Math.abs(dx) > Math.abs(dy) ? dx : dy) / 100;
+    let newSize = resizeStart.startSize * scaleFactor;
+    newSize = Math.max(ELEM_MIN_SIZE, Math.min(ELEM_MAX_W, newSize));
+    item.size = Math.round(newSize);
+  }
+  else if (activeHandle === "rotate") {
+    const dx = x - rotateStart.cx;
+    const dy = y - rotateStart.cy;
+    item.rotate = Math.atan2(dy, dx) * 180 / Math.PI + 90;
+  }
 
-  const ctx = canvas.getContext("2d");
-  ctx.clearRect(0, 0, STRIP_W, STRIP_H);
-  drawStrip(ctx, capturedPhotos);
+  renderStudio();
 }
 
 function stopDrag() {
   selectedDragItem = null;
+  activeHandle = null;
 }
 
 /* ---------- SAVE SESSION DESIGN ---------- */
