@@ -556,6 +556,7 @@ function drawStrip(ctx, sourcePhotos = capturedPhotos) {
     ctx.font = `${template.footer3Size}px "${template.footer3Font}"`;
     ctx.fillText(template.footer3, 0, 0);
     ctx.restore();
+    }
 
 function drawFinalComposition(ctx, sourcePhotos = capturedPhotos) {
   drawBackdrop(ctx, OUTPUT_W, OUTPUT_H);
