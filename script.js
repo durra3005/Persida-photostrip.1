@@ -849,6 +849,7 @@ function bindStudioControls() {
       color: $("newColor").value,
       x: STRIP_W / 2,
       y: 1660 + template.texts.length * 45
+      rotate: 0
     });
 
     $("newText").value = "";
