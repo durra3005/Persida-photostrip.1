@@ -808,28 +808,33 @@ function bindStudioControls() {
     "photoCount", "layoutStyle", "stripColor", "photoFilter",
     "frameStyle", "frameColor", "frameWidth", "frameRadius",
     "backdropColor", "backdropColor2", "backdropStyle",
-    "footer1", "footer2", "footer3",
-    "footer1Size", "footer2Size", "footer3Size",
-    "footer1Rotate", "footer2Rotate", "footer3Rotate",
-    "footer1Font", "footer2Font", "footer3Font"
+    "footer1", "footer1Size", "footer1Font", "footer1Color",
+    "footer2", "footer2Size", "footer2Font", "footer2Color",
+    "footer3", "footer3Size", "footer3Font", "footer3Color"
   ];
 
   controlIds.forEach(id => {
-    $(id).addEventListener("input", () => {
-      readStudioControls();
-
-      if (id === "photoCount") {
-        template.photoCount = Number($("photoCount").value);
-        ensureSlots();
-      }
-
-      renderStudio();
-    });
-
-    $(id).addEventListener("change", () => {
+    const el = $(id);
+    if (!el) return;
+    el.addEventListener("input", () => {
       readStudioControls();
       renderStudio();
     });
+    el.addEventListener("change", () => {
+      readStudioControls();
+      renderStudio();
+    });
+  });
+
+  // ✅ Rotate sliders — update value display
+  const rotateIds = ["footer1Rotate", "footer2Rotate", "footer3Rotate"];
+  rotateIds.forEach(id => {
+    const el = $(id);
+    if (!el) return;
+    el.addEventListener("input", () => {
+      $(id + "Val").textContent = el.value + "°";
+      readStudioControls();
+         });
   });
 
   $("zoomSlider").addEventListener("input", () => {
