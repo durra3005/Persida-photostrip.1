@@ -831,6 +831,7 @@ function bindStudioControls() {
       template.backdropData = await fileToDataURL(file);
       await loadBackdropFromTemplate();
       renderStudio();
+         event.target.value = ""; 
     } catch (error) {
       alert("Unable to load backdrop image.");
     }
