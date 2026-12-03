@@ -520,98 +520,74 @@ function drawStrip(ctx, sourcePhotos = capturedPhotos) {
   ctx.fillRect(0, 0, STRIP_W, STRIP_H);
 
   const slots = getSlots();
-
   slots.forEach((slot, index) => {
     drawPhotoInSlot(ctx, slot, index, sourcePhotos);
   });
 
-          // Footer
-    const centerX = STRIP_W / 2;
+  const centerX = STRIP_W / 2;
 
-    // FOOTER 1
+  // === FOOTER 1 ===
+  ctx.save();
+  ctx.fillStyle = template.footer1Color;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.translate(centerX, 1490);
+  ctx.rotate(template.footer1Rotate * Math.PI / 180);
+  ctx.font = `bold ${template.footer1Size}px "${template.footer1Font}"`;
+  ctx.fillText(template.footer1, 0, 0);
+  ctx.restore();
+
+  // === FOOTER 2 ===
+  ctx.save();
+  ctx.fillStyle = template.footer2Color;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.translate(centerX, 1540);
+  ctx.rotate(template.footer2Rotate * Math.PI / 180);
+  ctx.font = `${template.footer2Size}px "${template.footer2Font}"`;
+  ctx.fillText(template.footer2, 0, 0);
+  ctx.restore();
+
+  // === FOOTER 3 ===
+  ctx.save();
+  ctx.fillStyle = template.footer3Color;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.translate(centerX, 1590);
+  ctx.rotate(template.footer3Rotate * Math.PI / 180);
+  ctx.font = `${template.footer3Size}px "${template.footer3Font}"`;
+  ctx.fillText(template.footer3, 0, 0);
+  ctx.restore();
+
+  // === TEKS YANG DITAMBAH PENGGUNA ===
+  template.texts.forEach(item => {
     ctx.save();
-    ctx.fillStyle = template.footer1Color;
+    ctx.fillStyle = item.color;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.translate(centerX, 1490);
-    ctx.rotate(template.footer1Rotate * Math.PI / 180);
-    ctx.font = `bold ${template.footer1Size}px "${template.footer1Font}"`;
-    ctx.fillText(template.footer1, 0, 0);
+    ctx.translate(item.x, item.y);
+    ctx.rotate((item.rotate || 0) * Math.PI / 180);
+    ctx.font = `${item.size}px "${item.font}"`;
+    ctx.fillText(item.text, 0, 0);
     ctx.restore();
-}
-    template.texts.forEach(item => {
-      ctx.save();
-      ctx.fillStyle = item.color;
+  });
+
+  // === ELEMEN / STICKER ===
+  template.stickers.forEach((item, index) => {
+    ctx.save();
+    ctx.translate(item.x, item.y);
+    ctx.rotate((item.rotate || 0) * Math.PI / 180);
+    if (elementImages[index]) {
+      const s = item.size || 100;
+      ctx.drawImage(elementImages[index], -s/2, -s/2, s, s);
+    } else if (item.emoji) {
+      ctx.font = `${item.size}px Arial`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.translate(item.x, item.y);
-      ctx.rotate((item.rotate || 0) * Math.PI / 180);
-      ctx.font = `${item.size}px "${item.font}"`;
-      ctx.fillText(item.text, 0, 0);
-      ctx.restore();
-    });
-
-    template.stickers.forEach((item, index) => {
-      ctx.save();
-      ctx.translate(item.x, item.y);
-      ctx.rotate((item.rotate || 0) * Math.PI / 180);
-      if (elementImages[index]) {
-        const s = item.size || 100;
-        ctx.drawImage(elementImages[index], -s/2, -s/2, s, s);
-      } else if (item.emoji) {
-        ctx.font = `${item.size}px Arial`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(item.emoji, 0, 0);
-      }
-      ctx.restore();
-    });
-}
-    // FOOTER 2
-    ctx.save();
-    ctx.fillStyle = template.footer2Color;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.translate(centerX, 1540);
-    ctx.rotate(template.footer2Rotate * Math.PI / 180);
-    ctx.font = `${template.footer2Size}px "${template.footer2Font}"`;
-    ctx.fillText(template.footer2, 0, 0);
-    ctx.restore();
-}
-    // FOOTER 3
-    ctx.save();
-    ctx.fillStyle = template.footer3Color;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.translate(centerX, 1590);
-    ctx.rotate(template.footer3Rotate * Math.PI / 180);
-    ctx.font = `${template.footer3Size}px "${template.footer3Font}"`;
-    ctx.fillText(template.footer3, 0, 0);
-    ctx.restore();
+      ctx.fillText(item.emoji, 0, 0);
     }
-
-function drawFinalComposition(ctx, sourcePhotos = capturedPhotos) {
-  drawBackdrop(ctx, OUTPUT_W, OUTPUT_H);
-
-  const stripHeight = OUTPUT_H * (template.zoom / 100) * 0.82;
-  const stripWidth = stripHeight / 3;
-
-  const x = (OUTPUT_W - stripWidth) / 2;
-  const y = (OUTPUT_H - stripHeight) / 2;
-
-  const stripCanvas = document.createElement("canvas");
-  stripCanvas.width = STRIP_W;
-  stripCanvas.height = STRIP_H;
-
-  const stripCtx = stripCanvas.getContext("2d");
-  drawStrip(stripCtx, sourcePhotos);
-
-  ctx.save();
-  ctx.shadowColor = "#00000035";
-  ctx.shadowBlur = 24;
-  ctx.shadowOffsetY = 8;
-  ctx.drawImage(stripCanvas, x, y, stripWidth, stripHeight);
-  ctx.restore();
+    ctx.restore();
+  });
 }
 
 /* ---------- STUDIO PREVIEW ---------- */
