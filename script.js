@@ -883,6 +883,7 @@ function bindStudioControls() {
         x: STRIP_W / 2,
         y: 1680 - template.stickers.length * 60,
         size: 100
+        rotate: 0
       });
 
       elementImages.push(image);
