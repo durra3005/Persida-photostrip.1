@@ -64,15 +64,21 @@ function createDefaultTemplate() {
     footer1: "PERSIDA",
     footer2: "appreciation night with Persida 12",
     footer3: "10.12.2026",
+    // ✅ TAMBAH INI:
+    footer1Size: 34,
+    footer2Size: 22,
+    footer3Size: 20,
+    footer1Rotate: 0,
+    footer2Rotate: 0,
+    footer3Rotate: 0,
+    footer1Font: "Georgia",
+    footer2Font: "Georgia",
+    footer3Font: "Georgia",
 
     texts: [],
     stickers: [],
     slots: []
   };
-}
-
-function clone(value) {
-  return JSON.parse(JSON.stringify(value));
 }
 
 /* ---------- PAGE NAVIGATION ---------- */
