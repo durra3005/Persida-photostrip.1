@@ -1904,3 +1904,23 @@ async function initialise() {
 }
 
 document.addEventListener("DOMContentLoaded", initialise)
+
+function exportAsStaticImage() {
+  const canvas = document.getElementById("studioStrip");
+  const tempCanvas = document.createElement("canvas");
+  tempCanvas.width = OUTPUT_W;
+  tempCanvas.height = OUTPUT_H;
+  const ctx = tempCanvas.getContext("2d");
+
+  drawStrip(ctx, capturedPhotos);
+
+  tempCanvas.toBlob(blob => {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = `photostrip_${Date.now()}.jpg`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }, "image/jpeg", 0.92);
+
+  alert("✅ Gambar statik disimpan!");
+}
