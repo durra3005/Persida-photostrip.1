@@ -187,6 +187,16 @@ function applyTemplateControls() {
   $("footer2").value = template.footer2;
   $("footer3").value = template.footer3;
 
+  if ($("footer1Size")) $("footer1Size").value = template.footer1Size;
+  if ($("footer2Size")) $("footer2Size").value = template.footer2Size;
+  if ($("footer3Size")) $("footer3Size").value = template.footer3Size;
+  if ($("footer1Rotate")) $("footer1Rotate").value = template.footer1Rotate;
+  if ($("footer2Rotate")) $("footer2Rotate").value = template.footer2Rotate;
+  if ($("footer3Rotate")) $("footer3Rotate").value = template.footer3Rotate;
+  if ($("footer1Font")) $("footer1Font").value = template.footer1Font;
+  if ($("footer2Font")) $("footer2Font").value = template.footer2Font;
+  if ($("footer3Font")) $("footer3Font").value = template.footer3Font;
+
   loadBackdropFromTemplate();
 }
 
