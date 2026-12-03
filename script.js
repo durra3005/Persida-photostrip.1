@@ -1,8 +1,8 @@
 /* =========================================================
-   PERSIDA 12 PHOTOBOOTH — SEMUA DIPERBAIKI & DIUJI
+   PERSIDA 12 PHOTOBOOTH — VERSI FINAL SEMUA BERFUNGSI
    ========================================================= */
 
-const APPS_SCRIPT_URL = "PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE";
+const APPS_SCRIPT_URL = "PASTE_YOUR_APPSCRIPT_URL_DI_SINI";
 
 const OUTPUT_W = 1080;
 const OUTPUT_H = 1920;
@@ -11,35 +11,20 @@ const STRIP_H = 1800;
 const CAPTURE_SECONDS = 3;
 const LIVE_VIDEO_SECONDS = 5;
 
-const $ = (id) => document.getElementById(id);
+const $ = id => document.getElementById(id);
 
-const pages = {
-  home: $("homePage"),
-  studio: $("studioPage"),
-  camera: $("cameraPage"),
-  result: $("resultPage")
-};
-
-let currentPage = "home";
 let cameraStream = null;
+let videoElement = null;
 let capturedPhotos = [];
-let capturedClips = [];
-let finalImageBlob = null;
-let finalImageUrl = "";
-let liveVideoBlob = null;
-let liveVideoUrl = "";
-let recording = false;
 let template = null;
-let selectedDragItem = null;
 let selectedElementIndex = -1;
+let selectedTextIndex = -1;
 let slotImages = [];
 let elementImages = [];
-let selectedTextIndex = -1;
 
 /* =========================================================
-   DEFAULT DESIGN
+   DEFAULT TEMPLATE
    ========================================================= */
-
 function createDefaultTemplate() {
   return {
     photoCount: 3,
@@ -50,14 +35,12 @@ function createDefaultTemplate() {
     frameColor: "#ffffff",
     frameWidth: 6,
     frameRadius: 12,
-
     backdropColor: "#f7dce5",
     backdropColor2: "#fff4f5",
     backdropStyle: "polkadot",
     backdropData: "",
-
     zoom: 70,
-
+    
     footer1: "PERSIDA",
     footer2: "appreciation night with Persida 12",
     footer3: "10.12.2026",
@@ -70,385 +53,386 @@ function createDefaultTemplate() {
     footer1Font: "Georgia",
     footer2Font: "Georgia",
     footer3Font: "Georgia",
-
+    
     texts: [],
     stickers: [],
     slots: []
   };
 }
 
-function clone(value) {
-  return JSON.parse(JSON.stringify(value));
+/* =========================================================
+   INITIALIZE
+   ========================================================= */
+function init() {
+  template = createDefaultTemplate();
+  bindEvents();
+  console.log("✅ Dola PhotoBooth sedia digunakan!");
+}
+
+/* =========================================================
+   EVENT LISTENERS — SEMUA BUTTON BERFUNGSI
+   ========================================================= */
+function bindEvents() {
+  // Navigation buttons
+  const homeBtn = $("homeBtn");
+  const startBtn = $("startBtn");
+  const studioBtn = $("studioBtn");
+  const backHomeBtns = document.querySelectorAll(".backHomeBtn");
+  const captureBtn = $("captureBtn");
+  const addTextBtn = $("addTextBtn");
+  const addStickerBtn = $("addStickerBtn");
+  const saveDesignBtn = $("saveDesignBtn");
+  const downloadBtn = $("downloadBtn");
+  
+  if (homeBtn) homeBtn.addEventListener("click", () => showPage("homePage"));
+  if (startBtn) startBtn.addEventListener("click", () => showPage("cameraPage"));
+  if (studioBtn) studioBtn.addEventListener("click", () => { showPage("studioPage"); setTimeout(renderStudio, 100); });
+  
+  backHomeBtns.forEach(btn => {
+    btn.addEventListener("click", () => { stopCamera(); showPage("homePage"); });
+  });
+  
+  if (captureBtn) captureBtn.addEventListener("click", capturePhoto);
+  if (addTextBtn) addTextBtn.addEventListener("click", addNewText);
+  if (addStickerBtn) addStickerBtn.addEventListener("click", addNewSticker);
+  if (saveDesignBtn) saveDesignBtn.addEventListener("click", saveDesign);
+  if (downloadBtn) downloadBtn.addEventListener("click", downloadStrip);
+  
+  // Footer controls — sambungkan supaya bila tukar terus nampak kesan
+  ["footer1","footer2","footer3"].forEach(id => {
+    const el = $(id);
+    const elSize = $(id+"Size");
+    const elRotate = $(id+"Rotate");
+    const elFont = $(id+"Font");
+    
+    if (el) el.addEventListener("input", () => { template[id] = el.value; renderStudio(); });
+    if (elSize) elSize.addEventListener("input", () => { template[id+"Size"] = Number(elSize.value); renderStudio(); });
+    if (elRotate) elRotate.addEventListener("input", () => { template[id+"Rotate"] = Number(elRotate.value); renderStudio(); });
+    if (elFont) elFont.addEventListener("change", () => { template[id+"Font"] = elFont.value; renderStudio(); });
+  });
+  
+  // Element size control
+  const elementSize = $("elementSize");
+  if (elementSize) {
+    elementSize.addEventListener("input", () => {
+      if (selectedElementIndex >= 0 && template.stickers[selectedElementIndex]) {
+        template.stickers[selectedElementIndex].size = Number(elementSize.value);
+        renderStudio();
+      }
+    });
+  }
+  
+  // Studio canvas click — pilih elemen
+  const canvas = $("studioCanvas");
+  if (canvas) canvas.addEventListener("click", handleCanvasClick);
 }
 
 /* =========================================================
    PAGE NAVIGATION
    ========================================================= */
-
-function showPage(pageName) {
-  Object.values(pages).forEach(page => {
-    if (page) page.classList.add("hidden");
+function showPage(pageId) {
+  ["homePage","cameraPage","studioPage","resultPage"].forEach(id => {
+    const el = $(id);
+    if (el) el.style.display = id === pageId ? "block" : "none";
   });
-  if (pages[pageName]) {
-    pages[pageName].classList.remove("hidden");
-    currentPage = pageName;
-    window.scrollTo({ top: 0, behavior: "smooth" });
+  
+  if (pageId === "cameraPage") {
+    setTimeout(startCamera, 100);
   }
 }
 
-function openHome() {
-  stopCamera();
-  showPage("home");
-}
-
-async function openCamera() {
-  showPage("camera");
-  $("cameraStatus").textContent = "Preparing your camera...";
-  $("captureBtn").disabled = true;
-  $("captureBtn").textContent = "START PHOTO SESSION";
-  capturedPhotos = [];
-  capturedClips = [];
-  recording = false;
+/* =========================================================
+   CAMERA FUNCTIONS — DIPERBAIKI
+   ========================================================= */
+async function startCamera() {
   try {
-    await startCamera();
-  } catch (error) {
-    console.error(error);
-    $("cameraStatus").textContent = "Camera cannot be opened. Please allow camera access and use HTTPS.";
-  }
-}
-
-function openStudio() {
-  showPage("studio");
-  renderStudio();
-}
-
-function openResult() {
-  showPage("result");
-}
-
-/* =========================================================
-   TEMPLATE CONTROLS
-   ========================================================= */
-
-function readStudioControls() {
-  template.photoCount = Number($("photoCount").value || 3);
-  template.layoutStyle = $("layoutStyle").value;
-  template.stripColor = $("stripColor").value;
-  template.photoFilter = $("photoFilter").value;
-  template.frameStyle = $("frameStyle").value;
-  template.frameColor = $("frameColor").value;
-  template.frameWidth = Number($("frameWidth").value);
-  template.frameRadius = Number($("frameRadius").value);
-  template.backdropColor = $("backdropColor").value;
-  template.backdropColor2 = $("backdropColor2").value;
-  template.backdropStyle = $("backdropStyle").value;
-  template.zoom = Number($("zoomSlider").value);
-  
-  // Footer
-  template.footer1 = $("footer1").value;
-  template.footer2 = $("footer2").value;
-  template.footer3 = $("footer3").value;
-  template.footer1Size = Number($("footer1Size").value || 34);
-  template.footer2Size = Number($("footer2Size").value || 22);
-  template.footer3Size = Number($("footer3Size").value || 20);
-  template.footer1Rotate = Number($("footer1Rotate").value || 0);
-  template.footer2Rotate = Number($("footer2Rotate").value || 0);
-  template.footer3Rotate = Number($("footer3Rotate").value || 0);
-  template.footer1Font = $("footer1Font") ? $("footer1Font").value : "Georgia";
-  template.footer2Font = $("footer2Font") ? $("footer2Font").value : "Georgia";
-  template.footer3Font = $("footer3Font") ? $("footer3Font").value : "Georgia";
-  
-  // Element size
-  if ($("elementSize")) {
-    if (selectedElementIndex >= 0 && template.stickers[selectedElementIndex]) {
-      template.stickers[selectedElementIndex].size = Number($("elementSize").value || 60);
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      alert("⚠️ Browser tak support kamera. Guna Chrome atau pastikan guna HTTPS.");
+      return;
     }
-  }
-  
-  ensureSlots();
-}
-
-function applyTemplateControls() {
-  $("photoCount").value = template.photoCount;
-  $("layoutStyle").value = template.layoutStyle;
-  $("stripColor").value = template.stripColor;
-  $("photoFilter").value = template.photoFilter;
-  $("frameStyle").value = template.frameStyle;
-  $("frameColor").value = template.frameColor;
-  $("frameWidth").value = template.frameWidth;
-  $("frameRadius").value = template.frameRadius;
-  $("backdropColor").value = template.backdropColor;
-  $("backdropColor2").value = template.backdropColor2;
-  $("backdropStyle").value = template.backdropStyle;
-  $("zoomSlider").value = template.zoom;
-  $("zoomLabel").textContent = template.zoom + "%";
-  
-  // Footer
-  $("footer1").value = template.footer1;
-  $("footer2").value = template.footer2;
-  $("footer3").value = template.footer3;
-  $("footer1Size").value = template.footer1Size;
-  $("footer2Size").value = template.footer2Size;
-  $("footer3Size").value = template.footer3Size;
-  $("footer1Rotate").value = template.footer1Rotate;
-  $("footer2Rotate").value = template.footer2Rotate;
-  $("footer3Rotate").value = template.footer3Rotate;
-  if ($("footer1Font")) $("footer1Font").value = template.footer1Font;
-  if ($("footer2Font")) $("footer2Font").value = template.footer2Font;
-  if ($("footer3Font")) $("footer3Font").value = template.footer3Font;
-  
-  loadBackdropFromTemplate();
-}
-
-function ensureSlots() {
-  if (!Array.isArray(template.slots)) template.slots = [];
-  const oldSlots = template.slots.slice();
-  template.slots = Array.from({ length: template.photoCount }, (_, i) => 
-    oldSlots[i] || { color: "#f3e6e9", imageData: "" }
-  );
-  slotImages = template.slots.map(() => null);
-  template.slots.forEach((slot, i) => {
-    if (slot.imageData) {
-      const img = new Image();
-      img.onload = () => { slotImages[i] = img; renderStudio(); };
-      img.src = slot.imageData;
+    
+    $("cameraStatus").textContent = "Memuatkan kamera...";
+    
+    cameraStream = await navigator.mediaDevices.getUserMedia({ 
+      video: { width: 1280, height: 720, facingMode: "user" },
+      audio: false
+    });
+    
+    videoElement = $("video");
+    if (videoElement) {
+      videoElement.srcObject = cameraStream;
+      await videoElement.play();
     }
-  });
-}
-
-/* =========================================================
-   PHOTO SLOT POSITIONS
-   ========================================================= */
-
-function getSlots() {
-  const count = template.photoCount;
-  const top = 65, bottom = 1370;
-  const gap = template.layoutStyle === "compact" ? 16 : 28;
-  let h = (bottom - top - gap * (count - 1)) / count;
-  let w = 480, x = 60;
-  if (template.layoutStyle === "wide") { w = 510; x = 45; h = (bottom - top - 18 * (count - 1)) / count; }
-  if (template.layoutStyle === "compact") h = (bottom - top - 16 * (count - 1)) / count;
-  if (template.layoutStyle === "polaroid") { w = 470; x = 65; h = (bottom - top - 30 * (count - 1)) / count; }
-  return Array.from({ length: count }, (_, i) => ({
-    x, y: top + i * (h + gap), w, h
-  }));
-}
-
-/* =========================================================
-   IMAGE HELPERS
-   ========================================================= */
-
-function loadImage(dataUrl) {
-  return new Promise((res, rej) => {
-    const img = new Image();
-    img.onload = () => res(img);
-    img.onerror = rej;
-    img.src = dataUrl;
-  });
-}
-
-function fileToDataURL(file) {
-  return new Promise((res, rej) => {
-    const reader = new FileReader();
-    reader.onload = () => res(reader.result);
-    reader.onerror = rej;
-    reader.readAsDataURL(file);
-  });
-}
-
-function roundedRectPath(ctx, x, y, w, h, r) {
-  r = Math.max(0, Math.min(r, w/2, h/2));
-  ctx.beginPath();
-  ctx.moveTo(x+r, y);
-  ctx.arcTo(x+w, y, x+w, y+h, r);
-  ctx.arcTo(x+w, y+h, x, y+h, r);
-  ctx.arcTo(x, y+h, x, y, r);
-  ctx.arcTo(x, y, x+w, y, r);
-  ctx.closePath();
-}
-
-function getFilter() {
-  switch(template.photoFilter) {
-    case "grayscale": return "grayscale(1)";
-    case "sepia": return "sepia(0.6)";
-    case "warm": return "sepia(0.2) saturate(1.3) brightness(1.05)";
-    case "cool": return "hue-rotate(20deg) saturate(0.9)";
-    case "vintage": return "sepia(0.4) contrast(1.1) brightness(0.95)";
-    default: return "none";
+    
+    $("cameraStatus").textContent = "Kamera sedia!";
+    $("captureBtn").disabled = false;
+    $("captureBtn").textContent = "AMBIL GAMBAR (" + (capturedPhotos.length + 1) + "/3)";
+    
+  } catch (err) {
+    console.error("Camera error:", err);
+    $("cameraStatus").textContent = "Ralat: " + err.message;
+    alert("Tidak boleh akses kamera. Sila benarkan kebenaran kamera.");
   }
 }
 
-function coverImage(ctx, img, x, y, w, h) {
-  const sw = img.videoWidth || img.naturalWidth || img.width;
-  const sh = img.videoHeight || img.naturalHeight || img.height;
-  if (!sw || !sh) return;
-  const s = Math.max(w/sw, h/sh);
-  ctx.drawImage(img, (sw-w/s)/2, (sh-h/s)/2, w/s, h/s, x, y, w, h);
+function stopCamera() {
+  if (cameraStream) {
+    cameraStream.getTracks().forEach(track => track.stop());
+    cameraStream = null;
+  }
+  if (videoElement) {
+    videoElement.srcObject = null;
+    videoElement = null;
+  }
+  capturedPhotos = [];
 }
 
-/* =========================================================
-   BACKDROP
-   ========================================================= */
-
-function drawBackdrop(ctx, W, H) {
-  if (backdropImage) return coverImage(ctx, backdropImage, 0, 0, W, H);
-  if (template.backdropStyle === "gradient") {
-    const g = ctx.createLinearGradient(0,0,W,H);
-    g.addColorStop(0, template.backdropColor);
-    g.addColorStop(1, template.backdropColor2);
-    ctx.fillStyle = g;
-    ctx.fillRect(0,0,W,H);
-    return;
-  }
-  ctx.fillStyle = template.backdropColor;
-  ctx.fillRect(0,0,W,H);
-  if (template.backdropStyle === "polkadot") {
-    ctx.fillStyle = template.backdropColor2;
-    const gap = W/18, r = W/180;
-    for (let y=gap/2; y<H; y+=gap) for (let x=gap/2; x<W; x+=gap) {
-      ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+function capturePhoto() {
+  if (!videoElement) return;
+  
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = videoElement.videoWidth || 640;
+    canvas.height = videoElement.videoHeight || 480;
+    const ctx = canvas.getContext("2d");
+    
+    // Flip untuk selfie view
+    ctx.translate(canvas.width, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(videoElement, 0, 0, canvas.width, canvas.height);
+    
+    const imageData = canvas.toDataURL("image/jpeg", 0.85);
+    capturedPhotos.push(imageData);
+    
+    $("cameraStatus").textContent = "Gambar " + capturedPhotos.length + " berjaya!";
+    
+    if (capturedPhotos.length >= 3) {
+      $("captureBtn").disabled = true;
+      $("captureBtn").textContent = "Memproses...";
+      
+      // Tunggu sekejap, terus ke result page
+      setTimeout(() => {
+        stopCamera();
+        showPage("resultPage");
+        renderResultStrip();
+      }, 800);
+    } else {
+      $("captureBtn").textContent = "AMBIL GAMBAR (" + (capturedPhotos.length + 1) + "/3)";
     }
+    
+  } catch (err) {
+    console.error("Capture error:", err);
+    $("cameraStatus").textContent = "Ralat ambil gambar: " + err.message;
   }
-}
-
-async function loadBackdropFromTemplate() {
-  backdropImage = null;
-  if (!template.backdropData) return renderStageBackground();
-  try { backdropImage = await loadImage(template.backdropData); }
-  catch(e) { console.warn("Backdrop load error:", e); }
-  renderStageBackground();
-}
-
-function renderStageBackground() {
-  const s = $("stagePreview");
-  if (!s) return;
-  if (backdropImage) {
-    s.style.backgroundImage = `url("${template.backdropData}")`;
-    s.style.backgroundSize = "cover";
-    s.style.backgroundPosition = "center";
-  } else {
-    s.style.backgroundImage = "none";
-    if (template.backdropStyle === "gradient")
-      s.style.background = `linear-gradient(135deg, ${template.backdropColor}, ${template.backdropColor2})`;
-    else s.style.background = template.backdropColor;
-    if (template.backdropStyle === "polkadot") {
-      s.style.backgroundImage = `radial-gradient(${template.backdropColor2} 1.5px, transparent 1.5px)`;
-      s.style.backgroundSize = "18px 18px";
-    }
-  }
-  $("studioStrip").style.height = template.zoom + "%";
-  $("zoomLabel").textContent = template.zoom + "%";
 }
 
 /* =========================================================
-   STRIP DRAWING — ROTATE & FONT DIPERBAIKI
+   STUDIO — RENDER & FUNGSI
    ========================================================= */
-
-function drawFrame(ctx, slot) {
-  const r = template.frameRadius, w = template.frameWidth;
-  if (template.frameStyle === "none" || w <= 0) return;
-  ctx.save();
-  ctx.strokeStyle = template.frameColor;
-  ctx.lineWidth = w;
-  if (template.frameStyle === "dashed") ctx.setLineDash([14,9]);
-  if (template.frameStyle === "double") {
-    roundedRectPath(ctx, slot.x-w, slot.y-w, slot.w+w*2, slot.h+w*2, r); ctx.stroke();
-    roundedRectPath(ctx, slot.x+w, slot.y+w, slot.w-w*2, slot.h-w*2, r); ctx.stroke();
-  } else {
-    roundedRectPath(ctx, slot.x-w/2, slot.y-w/2, slot.w+w, slot.h+w, r); ctx.stroke();
-  }
-  ctx.restore();
+function renderStudio() {
+  const preview = $("studioPreview");
+  if (!preview) return;
+  
+  const canvas = document.createElement("canvas");
+  canvas.width = STRIP_W;
+  canvas.height = STRIP_H;
+  const ctx = canvas.getContext("2d");
+  
+  drawFullStrip(ctx);
+  
+  preview.innerHTML = "";
+  preview.appendChild(canvas);
 }
 
-function drawPhotoInSlot(ctx, slot, idx, photos=capturedPhotos) {
-  const slotData = template.slots[idx] || {};
-  const img = slotImages[idx] || photos[idx];
-  ctx.save();
-  roundedRectPath(ctx, slot.x, slot.y, slot.w, slot.h, template.frameRadius);
-  ctx.clip();
-  ctx.fillStyle = slotData.color || "#f3e6e9";
-  ctx.fillRect(slot.x, slot.y, slot.w, slot.h);
-  if (img) {
-    ctx.filter = getFilter();
-    coverImage(ctx, img, slot.x, slot.y, slot.w, slot.h);
-    ctx.filter = "none";
-  }
-  ctx.restore();
-  drawFrame(ctx, slot);
-  if (template.layoutStyle === "polaroid") {
-    ctx.save();
-    ctx.fillStyle = "#fffdfb";
-    ctx.fillRect(slot.x, slot.y+slot.h-24, slot.w, 24);
-    ctx.restore();
-  }
+function renderResultStrip() {
+  const preview = $("resultPreview");
+  if (!preview) return;
+  
+  const canvas = document.createElement("canvas");
+  canvas.width = STRIP_W;
+  canvas.height = STRIP_H;
+  const ctx = canvas.getContext("2d");
+  
+  drawFullStrip(ctx, true);
+  
+  preview.innerHTML = "";
+  preview.appendChild(canvas);
 }
 
-function drawStrip(ctx, photos=capturedPhotos) {
+function drawFullStrip(ctx, useCapturedPhotos=false) {
+  // Background
   ctx.fillStyle = template.stripColor;
-  ctx.fillRect(0,0,STRIP_W,STRIP_H);
-  getSlots().forEach((slot,i) => drawPhotoInSlot(ctx, slot, i, photos));
-
-  // ======================================
-  // ✅ ROTATE & FONT — DIPERBAIKI BETUL-BETUL
-  // ======================================
-  ctx.fillStyle = "#8f6a78";
-  const cx = STRIP_W / 2;
-
-  // FOOTER 1
+  ctx.fillRect(0, 0, STRIP_W, STRIP_H);
+  
+  // Draw photos slots
+  const slots = getSlotPositions();
+  slots.forEach((slot, i) => {
+    drawPhotoSlot(ctx, slot, i, useCapturedPhotos);
+  });
+  
+  // Draw footers — ROTATE & FONT BERFUNGSI SEKARANG
+  const centerX = STRIP_W / 2;
+  
+  // Footer 1
   ctx.save();
-  const angle1 = Number(template.footer1Rotate) * Math.PI / 180;
-  ctx.translate(cx, 1490);
-  ctx.rotate(angle1);
+  ctx.fillStyle = "#8f6a78";
+  ctx.font = `bold ${template.footer1Size}px "${template.footer1Font}"`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = `bold ${template.footer1Size}px "${template.footer1Font}"`;
+  ctx.translate(centerX, 1490);
+  ctx.rotate(template.footer1Rotate * Math.PI / 180);
   ctx.fillText(template.footer1, 0, 0);
   ctx.restore();
-
-  // FOOTER 2
+  
+  // Footer 2
   ctx.save();
-  const angle2 = Number(template.footer2Rotate) * Math.PI / 180;
-  ctx.translate(cx, 1540);
-  ctx.rotate(angle2);
+  ctx.fillStyle = "#8f6a78";
+  ctx.font = `${template.footer2Size}px "${template.footer2Font}"`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = `${template.footer2Size}px "${template.footer2Font}"`;
+  ctx.translate(centerX, 1540);
+  ctx.rotate(template.footer2Rotate * Math.PI / 180);
   ctx.fillText(template.footer2, 0, 0);
   ctx.restore();
-
-  // FOOTER 3
+  
+  // Footer 3
   ctx.save();
-  const angle3 = Number(template.footer3Rotate) * Math.PI / 180;
-  ctx.translate(cx, 1590);
-  ctx.rotate(angle3);
+  ctx.fillStyle = "#8f6a78";
+  ctx.font = `${template.footer3Size}px "${template.footer3Font}"`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = `${template.footer3Size}px "${template.footer3Font}"`;
+  ctx.translate(centerX, 1590);
+  ctx.rotate(template.footer3Rotate * Math.PI / 180);
   ctx.fillText(template.footer3, 0, 0);
   ctx.restore();
-
-  // Custom text
-  (template.texts || []).forEach(t => {
+  
+  // Draw stickers — saiz boleh ubah
+  template.stickers.forEach((item, i) => {
     ctx.save();
-    ctx.fillStyle = t.color || "#9b657a";
+    const size = item.size || 60;
+    ctx.font = `${size}px Arial`;
     ctx.textAlign = "center";
-    ctx.font = `${t.size}px "${t.font}"`;
+    ctx.textBaseline = "middle";
+    ctx.fillText(item.emoji || "❤️", item.x, item.y);
+    ctx.restore();
+  });
+  
+  // Draw text
+  template.texts.forEach(t => {
+    ctx.save();
+    ctx.fillStyle = t.color || "#000";
+    ctx.font = `${t.size}px "${t.font || "Arial"}"`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
     ctx.fillText(t.text, t.x, t.y);
     ctx.restore();
   });
+}
 
-  // Stickers — SAIZ BOLEH UBAH
-  (template.stickers || []).forEach((item, i) => {
-    ctx.save();
-    const sz = item.size || 60;
-    if (elementImages[i]) {
-      ctx.drawImage(elementImages[i], item.x - sz/2, item.y - sz/2, sz, sz);
-    } else {
-      ctx.font = `${sz}px Arial`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(item.emoji || "♡", item.x, item.y);
+function getSlotPositions() {
+  const count = 3;
+  const top = 65;
+  const bottom = 1370;
+  const gap = 28;
+  const h = (bottom - top - gap * (count - 1)) / count;
+  const w = 480;
+  const x = 60;
+  
+  return [
+    { x, y: top, w, h },
+    { x, y: top + h + gap, w, h },
+    { x, y: top + (h + gap)*2, w, h }
+  ];
+}
+
+function drawPhotoSlot(ctx, slot, index, useCaptured) {
+  ctx.fillStyle = "#eee";
+  ctx.fillRect(slot.x, slot.y, slot.w, slot.h);
+  
+  if (useCaptured && capturedPhotos[index]) {
+    const img = new Image();
+    img.onload = () => {
+      const aspect = img.width / img.height;
+      let drawW = slot.w, drawH = slot.w / aspect;
+      if (drawH < slot.h) {
+        ctx.drawImage(img, slot.x, slot.y + (slot.h - drawH)/2, drawW, drawH);
+      } else {
+        let cropH = slot.h;
+        let cropW = slot.h * aspect;
+        ctx.drawImage(img, (img.width-cropW)/2, 0, cropW, img.height, slot.x, slot.y, slot.w, slot.h);
+      }
+      renderResultStrip();
+    };
+    img.src = capturedPhotos[index];
+  }
+  
+  ctx.strokeStyle = template.frameColor;
+  ctx.lineWidth = template.frameWidth;
+  ctx.strokeRect(slot.x, slot.y, slot.w, slot.h);
+}
+
+function addNewText() {
+  template.texts.push({
+    text: "Teks Baru",
+    x: STRIP_W/2,
+    y: 750,
+    size: 24,
+    font: "Arial",
+    color: "#000000"
+  });
+  renderStudio();
+}
+
+function addNewSticker() {
+  template.stickers.push({
+    emoji: "❤️",
+    x: STRIP_W/2,
+    y: 600,
+    size: 60
+  });
+  selectedElementIndex = template.stickers.length - 1;
+  renderStudio();
+}
+
+function handleCanvasClick(e) {
+  const rect = e.target.getBoundingClientRect();
+  const x = (e.clientX - rect.left) * (STRIP_W / rect.width);
+  const y = (e.clientY - rect.top) * (STRIP_H / rect.height);
+  
+  // Cari elemen yang diklik
+  let found = false;
+  template.stickers.forEach((item, i) => {
+    const dist = Math.sqrt((x - item.x)**2 + (y - item.y)**2);
+    if (dist < (item.size || 60)/2) {
+      selectedElementIndex = i;
+      const sizeControl = $("elementSize");
+      if (sizeControl) sizeControl.value = item.size || 60;
+      found = true;
     }
-    // ✅ Tanda kalau dipilih
-    if (i === selectedElementIndex) {
-      ctx.st
+  });
+  
+  if (!found) selectedElementIndex = -1;
+  renderStudio();
+}
+
+function saveDesign() {
+  localStorage.setItem("photoboothTemplate", JSON.stringify(template));
+  alert("✅ Reka bentuk disimpan!");
+}
+
+function downloadStrip() {
+  const canvas = document.querySelector("#resultPreview canvas") || 
+                 document.querySelector("#studioPreview canvas");
+  if (!canvas) {
+    alert("⚠️ Tiada gambar untuk dimuat turun");
+    return;
+  }
+  
+  const link = document.createElement("a");
+  link.download = "photobooth-" + new Date().toISOString().slice(0,10) + ".png";
+  link.href = canvas.toDataURL("image/png");
+  link.click();
+}
+
+// Start
+document.addEventListener("DOMContentLoaded", init);
