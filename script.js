@@ -931,29 +931,77 @@ function bindStudioControls() {
   $("studioStrip").addEventListener("pointercancel", stopDrag);
 }
 
-const ELEM_MIN_SIZE = 30;
-const ELEM_MAX_W = STRIP_W;
-const ELEM_MAX_H = STRIP_H;
-const HANDLE_SIZE = 24;
-const ROTATE_HANDLE_DISTANCE = 50;
+const ELEM_MIN_SIZE = 20;
+const ELEM_MAX_SIZE = 900;
+const HANDLE_SIZE = 28;
+const ROTATE_HANDLE_DISTANCE = 55;
+
+let selectedDragItem = null;
+let activeHandle = null;
+let dragOffset = { x: 0, y: 0 };
+let resizeStart = { x: 0, y: 0, startSize: 0, cx: 0, cy: 0 };
+let rotateStart = { x: 0, y: 0, startAngle: 0, cx: 0, cy: 0 };
 
 function getItemBounds(item) {
   if (item.text !== undefined) {
+    const w = Math.max(180, item.size * 4);
+    const h = item.size * 1.5;
     return {
-      x: item.x - 150,
-      y: item.y - item.size / 2,
-      w: 300,
-      h: item.size * 1.2
+      x: item.x - w / 2 - 8,
+      y: item.y - h / 2 - 8,
+      w: w + 16,
+      h: h + 16
     };
   } else {
     const s = item.size || 100;
     return {
-      x: item.x - s / 2,
-      y: item.y - s / 2,
-      w: s,
-      h: s
+      x: item.x - s / 2 - 8,
+      y: item.y - s / 2 - 8,
+      w: s + 16,
+      h: s + 16
     };
   }
+}
+
+function drawHandles() {
+  const canvas = $("studioStrip");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+
+  const allItems = [
+    ...template.stickers.map((s, i) => ({ type: "sticker", index: i, item: s })),
+    ...template.texts.map((t, i) => ({ type: "text", index: i, item: t }))
+  ];
+
+  allItems.forEach(entry => {
+    const b = getItemBounds(entry.item);
+
+    ctx.save();
+    ctx.strokeStyle = selectedDragItem === entry ? "#2563eb" : "#888888";
+    ctx.setLineDash([5, 4]);
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(b.x, b.y, b.w, b.h);
+    ctx.restore();
+
+    ctx.fillStyle = "#2563eb";
+    ctx.beginPath();
+    ctx.arc(entry.item.x, entry.item.y, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#2563eb";
+    ctx.fillRect(b.x + b.w - HANDLE_SIZE/2, b.y + b.h - HANDLE_SIZE/2, HANDLE_SIZE, HANDLE_SIZE);
+
+    ctx.fillStyle = "#22c55e";
+    ctx.beginPath();
+    ctx.arc(b.x + b.w + ROTATE_HANDLE_DISTANCE, b.y + b.h/2, HANDLE_SIZE/2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(b.x + b.w + ROTATE_HANDLE_DISTANCE, b.y + b.h/2, 7, 0.5, Math.PI * 1.7);
+    ctx.stroke();
+  });
 }
 
 function startDrag(event) {
@@ -975,13 +1023,13 @@ function startDrag(event) {
     const b = getItemBounds(entry.item);
 
     const rotateHandleX = b.x + b.w + ROTATE_HANDLE_DISTANCE;
-    const rotateHandleY = b.y;
+    const rotateHandleY = b.y + b.h / 2;
     if (Math.hypot(x - rotateHandleX, y - rotateHandleY) < HANDLE_SIZE) {
       activeHandle = "rotate";
       selectedDragItem = entry;
       rotateStart = {
         x, y,
-        angle: entry.item.rotate || 0,
+        startAngle: entry.item.rotate || 0,
         cx: entry.item.x,
         cy: entry.item.y
       };
@@ -991,13 +1039,14 @@ function startDrag(event) {
 
     const resizeHandleX = b.x + b.w;
     const resizeHandleY = b.y + b.h;
-    if (Math.hypot(x - resizeHandleX, y - resizeHandleY) < HANDLE_SIZE) {
+    if (Math.hypot(x - resizeHandleX, y - resizeHandleY) < HANDLE_SIZE * 1.2) {
       activeHandle = "resize";
       selectedDragItem = entry;
-      const s = entry.item.size || 100;
       resizeStart = {
         x, y,
-        startSize: s
+        startSize: entry.item.size || 100,
+        cx: entry.item.x,
+        cy: entry.item.y
       };
       canvas.setPointerCapture(event.pointerId);
       return;
@@ -1028,15 +1077,16 @@ function moveDrag(event) {
   const item = selectedDragItem.item;
 
   if (activeHandle === "move") {
-    item.x = Math.max(0, Math.min(STRIP_W, x - dragOffset.x));
-    item.y = Math.max(0, Math.min(STRIP_H, y - dragOffset.y));
+    item.x = Math.max(20, Math.min(STRIP_W - 20, x - dragOffset.x));
+    item.y = Math.max(20, Math.min(STRIP_H - 20, y - dragOffset.y));
   }
   else if (activeHandle === "resize" && item.size !== undefined) {
-    const dx = x - resizeStart.x;
-    const dy = y - resizeStart.y;
-    const scaleFactor = 1 + (Math.abs(dx) > Math.abs(dy) ? dx : dy) / 100;
-    let newSize = resizeStart.startSize * scaleFactor;
-    newSize = Math.max(ELEM_MIN_SIZE, Math.min(ELEM_MAX_W, newSize));
+    const dx = x - resizeStart.cx;
+    const dy = y - resizeStart.cy;
+    const distance = Math.hypot(dx, dy);
+    const baseDistance = resizeStart.startSize / 2;
+    let newSize = (distance / baseDistance) * resizeStart.startSize;
+    newSize = Math.max(ELEM_MIN_SIZE, Math.min(ELEM_MAX_SIZE, newSize));
     item.size = Math.round(newSize);
   }
   else if (activeHandle === "rotate") {
