@@ -40,6 +40,9 @@ let dragOffset = { x: 0, y: 0 };
 let backdropImage = null;
 let slotImages = [];
 let elementImages = [];
+let activeHandle = null;
+let resizeStart = { x: 0, y: 0, startSize: 0 };
+let rotateStart = { x: 0, y: 0, cx: 0, cy: 0 };
 
 /* ---------- DEFAULT DESIGN ---------- */
 
