@@ -521,12 +521,12 @@ function drawStrip(ctx, sourcePhotos = capturedPhotos) {
     drawPhotoInSlot(ctx, slot, index, sourcePhotos);
   });
 
-      // Footer
+          // Footer
     const centerX = STRIP_W / 2;
 
-    // FOOTER 1 — ROTATE + FONT + SIZE
+    // FOOTER 1
     ctx.save();
-    ctx.fillStyle = "#8f6a78";
+    ctx.fillStyle = template.footer1Color;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.translate(centerX, 1490);
@@ -535,9 +535,9 @@ function drawStrip(ctx, sourcePhotos = capturedPhotos) {
     ctx.fillText(template.footer1, 0, 0);
     ctx.restore();
 
-    // FOOTER 2 — ROTATE + FONT + SIZE
+    // FOOTER 2
     ctx.save();
-    ctx.fillStyle = "#8f6a78";
+    ctx.fillStyle = template.footer2Color;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.translate(centerX, 1540);
@@ -546,9 +546,9 @@ function drawStrip(ctx, sourcePhotos = capturedPhotos) {
     ctx.fillText(template.footer2, 0, 0);
     ctx.restore();
 
-    // FOOTER 3 — ROTATE + FONT + SIZE
+    // FOOTER 3
     ctx.save();
-    ctx.fillStyle = "#8f6a78";
+    ctx.fillStyle = template.footer3Color;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.translate(centerX, 1590);
@@ -556,39 +556,6 @@ function drawStrip(ctx, sourcePhotos = capturedPhotos) {
     ctx.font = `${template.footer3Size}px "${template.footer3Font}"`;
     ctx.fillText(template.footer3, 0, 0);
     ctx.restore();
-
-  // Custom text
-  (template.texts || []).forEach(item => {
-    ctx.save();
-    ctx.fillStyle = item.color || "#9b657a";
-    ctx.textAlign = "center";
-    ctx.font = `${item.size || 42}px "${item.font || "Georgia"}"`;
-    ctx.fillText(item.text, item.x, item.y);
-    ctx.restore();
-  });
-
-  // Stickers / decorations
-  (template.stickers || []).forEach((item, index) => {
-    ctx.save();
-
-    if (elementImages[index]) {
-      ctx.drawImage(
-        elementImages[index],
-        item.x - item.size / 2,
-        item.y - item.size / 2,
-        item.size,
-        item.size
-      );
-    } else {
-      ctx.font = `${item.size || 48}px Arial`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(item.emoji || "♡", item.x, item.y);
-    }
-
-    ctx.restore();
-  });
-}
 
 function drawFinalComposition(ctx, sourcePhotos = capturedPhotos) {
   drawBackdrop(ctx, OUTPUT_W, OUTPUT_H);
