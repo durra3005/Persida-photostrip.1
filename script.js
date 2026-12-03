@@ -607,6 +607,7 @@ function renderStudio() {
   renderSlotEditors();
   renderTextEditors();
   renderElementEditors();
+   drawHandles();
 }
 
 function renderSlotEditors() {
