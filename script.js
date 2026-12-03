@@ -44,6 +44,10 @@ let selectedTextIndex = -1;
 let activeHandle = null;
 let resizeStart = { x: 0, y: 0, startSize: 0 };
 let rotateStart = { x: 0, y: 0, cx: 0, cy: 0 };
+let animationRunning = false;
+let animationFrameId = null;
+let videoRecorder = null;
+let recordedChunks = [];
 
 /* ---------- DEFAULT DESIGN ---------- */
 
