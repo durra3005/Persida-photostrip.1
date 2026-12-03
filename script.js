@@ -53,27 +53,30 @@ function createDefaultTemplate() {
     frameColor: "#ffffff",
     frameWidth: 6,
     frameRadius: 12,
-
     backdropColor: "#f7dce5",
     backdropColor2: "#fff4f5",
     backdropStyle: "polkadot",
     backdropData: "",
-
     zoom: 70,
 
+    // ✅ Footer settings
     footer1: "PERSIDA",
-    footer2: "appreciation night with Persida 12",
-    footer3: "10.12.2026",
-    // ✅ TAMBAH INI:
     footer1Size: 34,
-    footer2Size: 22,
-    footer3Size: 20,
     footer1Rotate: 0,
-    footer2Rotate: 0,
-    footer3Rotate: 0,
     footer1Font: "Georgia",
+    footer1Color: "#8f6a78",
+
+    footer2: "appreciation night with Persida 12",
+    footer2Size: 22,
+    footer2Rotate: 0,
     footer2Font: "Georgia",
+    footer2Color: "#8f6a78",
+
+    footer3: "10.12.2026",
+    footer3Size: 20,
+    footer3Rotate: 0,
     footer3Font: "Georgia",
+    footer3Color: "#8f6a78",
 
     texts: [],
     stickers: [],
