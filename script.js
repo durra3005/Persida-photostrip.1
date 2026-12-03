@@ -177,32 +177,39 @@ function applyTemplateControls() {
   $("layoutStyle").value = template.layoutStyle;
   $("stripColor").value = template.stripColor;
   $("photoFilter").value = template.photoFilter;
-
   $("frameStyle").value = template.frameStyle;
   $("frameColor").value = template.frameColor;
   $("frameWidth").value = template.frameWidth;
   $("frameRadius").value = template.frameRadius;
-
   $("backdropColor").value = template.backdropColor;
   $("backdropColor2").value = template.backdropColor2;
   $("backdropStyle").value = template.backdropStyle;
-
   $("zoomSlider").value = template.zoom;
   $("zoomLabel").textContent = template.zoom + "%";
 
+  // ✅ Footer 1
   $("footer1").value = template.footer1;
-  $("footer2").value = template.footer2;
-  $("footer3").value = template.footer3;
+  $("footer1Size").value = template.footer1Size;
+  $("footer1Rotate").value = template.footer1Rotate;
+  $("footer1RotateVal").textContent = template.footer1Rotate + "°";
+  $("footer1Font").value = template.footer1Font;
+  if ($("footer1Color")) $("footer1Color").value = template.footer1Color;
 
-  if ($("footer1Size")) $("footer1Size").value = template.footer1Size;
-  if ($("footer2Size")) $("footer2Size").value = template.footer2Size;
-  if ($("footer3Size")) $("footer3Size").value = template.footer3Size;
-  if ($("footer1Rotate")) $("footer1Rotate").value = template.footer1Rotate;
-  if ($("footer2Rotate")) $("footer2Rotate").value = template.footer2Rotate;
-  if ($("footer3Rotate")) $("footer3Rotate").value = template.footer3Rotate;
-  if ($("footer1Font")) $("footer1Font").value = template.footer1Font;
-  if ($("footer2Font")) $("footer2Font").value = template.footer2Font;
-  if ($("footer3Font")) $("footer3Font").value = template.footer3Font;
+  // ✅ Footer 2
+  $("footer2").value = template.footer2;
+  $("footer2Size").value = template.footer2Size;
+  $("footer2Rotate").value = template.footer2Rotate;
+  $("footer2RotateVal").textContent = template.footer2Rotate + "°";
+  $("footer2Font").value = template.footer2Font;
+  if ($("footer2Color")) $("footer2Color").value = template.footer2Color;
+
+  // ✅ Footer 3
+  $("footer3").value = template.footer3;
+  $("footer3Size").value = template.footer3Size;
+  $("footer3Rotate").value = template.footer3Rotate;
+  $("footer3RotateVal").textContent = template.footer3Rotate + "°";
+  $("footer3Font").value = template.footer3Font;
+  if ($("footer3Color")) $("footer3Color").value = template.footer3Color;
 
   loadBackdropFromTemplate();
 }
