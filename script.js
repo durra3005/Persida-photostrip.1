@@ -1924,3 +1924,120 @@ function exportAsStaticImage() {
 
   alert("✅ Gambar statik disimpan!");
 }
+
+// === 2️⃣ ANIMASI: 3 GAMBAR GERAK SERENTAK ===
+function startAnimationOnly(durationSec = 5) {
+  if (animationRunning) return;
+  animationRunning = true;
+
+  const canvas = document.getElementById("studioStrip");
+  const ctx = canvas.getContext("2d");
+  const startTime = performance.now();
+  const endTime = startTime + durationSec * 1000;
+
+  function animate() {
+    if (!animationRunning) return;
+
+    const now = performance.now();
+    const elapsed = now - startTime;
+
+    ctx.clearRect(0, 0, STRIP_W, STRIP_H);
+    drawStrip(ctx, capturedPhotos);
+
+    if (capturedPhotos.length === 3) {
+      drawMovingFrame(ctx, capturedPhotos[0], 0, elapsed);
+      drawMovingFrame(ctx, capturedPhotos[1], 1, elapsed);
+      drawMovingFrame(ctx, capturedPhotos[2], 2, elapsed);
+    }
+
+    if (now < endTime) {
+      animationFrameId = requestAnimationFrame(animate);
+    } else {
+      animationRunning = false;
+      renderStudio();
+    }
+  }
+  animate();
+}
+
+function stopAnimationOnly() {
+  animationRunning = false;
+  if (animationFrameId) {
+    cancelAnimationFrame(animationFrameId);
+    animationFrameId = null;
+  }
+}
+
+function drawMovingFrame(ctx, img, frameIndex, elapsed) {
+  const w = img.width;
+  const h = img.height;
+  const baseScale = Math.min(STRIP_W / w, STRIP_H / h) * 0.78;
+
+  const offsetX = Math.sin(elapsed / 180 + frameIndex * 2) * 5;
+  const offsetY = Math.cos(elapsed / 220 + frameIndex * 1.5) * 4;
+  const scale = baseScale + Math.sin(elapsed / 300 + frameIndex) * 0.015;
+  const rotation = Math.sin(elapsed / 400 + frameIndex) * 0.025;
+
+  const positions = [
+    { x: STRIP_W / 2, y: STRIP_H * 0.25 },
+    { x: STRIP_W / 2, y: STRIP_H * 0.50 },
+    { x: STRIP_W / 2, y: STRIP_H * 0.75 }
+  ];
+
+  const pos = positions[frameIndex];
+
+  ctx.save();
+  ctx.translate(pos.x + offsetX, pos.y + offsetY);
+  ctx.rotate(rotation);
+  ctx.scale(scale, scale);
+
+  const drawW = w * baseScale;
+  const drawH = h * baseScale;
+  ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+
+  ctx.restore();
+}
+
+// === 3️⃣ SIMPAN SEBAGAI VIDEO 5 SAAT ===
+async function exportAsShortVideo(durationSec = 5) {
+  if (capturedPhotos.length < 3) {
+    alert("⚠️ Sila ambil 3 gambar dahulu!");
+    return;
+  }
+
+  const canvas = document.getElementById("studioStrip");
+  const stream = canvas.captureStream(30);
+  recordedChunks = [];
+
+  try {
+    videoRecorder = new MediaRecorder(stream, { mimeType: "video/webm" });
+  } catch (e) {
+    alert("⚠️ Sila guna Chrome / Edge untuk simpan video.");
+    return;
+  }
+
+  videoRecorder.ondataavailable = e => {
+    if (e.data.size > 0) recordedChunks.push(e.data);
+  };
+
+  videoRecorder.onstop = () => {
+    const blob = new Blob(recordedChunks, { type: "video/webm" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `photostrip_video_${Date.now()}.webm`;
+    link.click();
+    URL.revokeObjectURL(url);
+    alert("✅ Video 5 saat disimpan!");
+  };
+
+  startAnimationOnly(durationSec);
+  videoRecorder.start();
+
+  setTimeout(() => {
+    if (videoRecorder && videoRecorder.state !== "inactive") {
+      videoRecorder.stop();
+      stopAnimationOnly();
+    }
+  }, durationSec * 1000);
+}
