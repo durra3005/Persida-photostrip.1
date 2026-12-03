@@ -63,7 +63,7 @@ function createDefaultTemplate() {
 
     footer1: "PERSIDA",
     footer2: "appreciation night with Persida 12",
-    footer3: "17.11.2026",
+    footer3: "10.12.2026",
 
     texts: [],
     stickers: [],
