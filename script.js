@@ -1,12 +1,12 @@
 /* =========================================================
-   PERSIDA 12 PHOTOBOOTH — FULL UPDATED VERSION
-   ✅ Footer: Adjust size + rotate
-   ✅ Element: Resize slider
-   ✅ Auto Live Video after capture
+   PERSIDA 12 PHOTOBOOTH
+   Matched to the supplied index.html
    ========================================================= */
 
-/* ——— CONFIGURATION ——— */
+/* ---------- CONFIGURATION ---------- */
 
+// Masukkan URL Google Apps Script Web App awak di sini.
+// QR upload tidak akan berfungsi sehingga URL backend sebenar dimasukkan.
 const APPS_SCRIPT_URL = "PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE";
 
 const OUTPUT_W = 1080;
@@ -36,12 +36,12 @@ let liveVideoUrl = "";
 let recording = false;
 let template = null;
 let selectedDragItem = null;
+let dragOffset = { x: 0, y: 0 };
 let backdropImage = null;
 let slotImages = [];
 let elementImages = [];
-let selectedTextIndex = -1;
 
-/* ——— DEFAULT TEMPLATE ——— */
+/* ---------- DEFAULT DESIGN ---------- */
 
 function createDefaultTemplate() {
   return {
@@ -64,12 +64,6 @@ function createDefaultTemplate() {
     footer1: "PERSIDA",
     footer2: "appreciation night with Persida 12",
     footer3: "17.11.2026",
-    footer1Size: 34,
-    footer2Size: 22,
-    footer3Size: 20,
-    footer1Rotate: 0,
-    footer2Rotate: 0,
-    footer3Rotate: 0,
 
     texts: [],
     stickers: [],
@@ -81,12 +75,13 @@ function clone(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
-/* ——— PAGE NAVIGATION ——— */
+/* ---------- PAGE NAVIGATION ---------- */
 
 function showPage(pageName) {
   Object.values(pages).forEach(page => {
     if (page) page.classList.add("hidden");
   });
+
   if (pages[pageName]) {
     pages[pageName].classList.remove("hidden");
     currentPage = pageName;
@@ -101,17 +96,21 @@ function openHome() {
 
 async function openCamera() {
   showPage("camera");
+
   $("cameraStatus").textContent = "Preparing your camera...";
   $("captureBtn").disabled = true;
   $("captureBtn").textContent = "START PHOTO SESSION";
+
   capturedPhotos = [];
   capturedClips = [];
   recording = false;
+
   try {
     await startCamera();
   } catch (error) {
     console.error(error);
-    $("cameraStatus").textContent = "Camera cannot be opened. Please allow camera access and use HTTPS.";
+    $("cameraStatus").textContent =
+      "Camera cannot be opened. Please allow camera access and use HTTPS.";
   }
 }
 
@@ -124,7 +123,7 @@ function openResult() {
   showPage("result");
 }
 
-/* ——— TEMPLATE CONTROLS ——— */
+/* ---------- TEMPLATE CONTROLS ---------- */
 
 function readStudioControls() {
   template.photoCount = Number($("photoCount").value || 3);
@@ -146,12 +145,6 @@ function readStudioControls() {
   template.footer1 = $("footer1").value;
   template.footer2 = $("footer2").value;
   template.footer3 = $("footer3").value;
-  template.footer1Size = Number($("footer1Size").value || 34);
-  template.footer2Size = Number($("footer2Size").value || 22);
-  template.footer3Size = Number($("footer3Size").value || 20);
-  template.footer1Rotate = Number($("footer1Rotate").value || 0);
-  template.footer2Rotate = Number($("footer2Rotate").value || 0);
-  template.footer3Rotate = Number($("footer3Rotate").value || 0);
 
   ensureSlots();
 }
@@ -177,39 +170,47 @@ function applyTemplateControls() {
   $("footer1").value = template.footer1;
   $("footer2").value = template.footer2;
   $("footer3").value = template.footer3;
-  $("footer1Size").value = template.footer1Size;
-  $("footer2Size").value = template.footer2Size;
-  $("footer3Size").value = template.footer3Size;
-  $("footer1Rotate").value = template.footer1Rotate;
-  $("footer2Rotate").value = template.footer2Rotate;
-  $("footer3Rotate").value = template.footer3Rotate;
 
   loadBackdropFromTemplate();
 }
 
 function ensureSlots() {
   if (!Array.isArray(template.slots)) template.slots = [];
+
   const oldSlots = template.slots.slice();
-  template.slots = Array.from({ length: template.photoCount }, (_, index) => {
-    return oldSlots[index] || { color: "#f3e6e9", imageData: "" };
-  });
-  slotImages = template.slots.map(() => null);
+
+  template.slots = Array.from(
+    { length: template.photoCount },
+    (_, index) => {
+      return oldSlots[index] || {
+        color: "#f3e6e9",
+        imageData: ""
+      };
+    }
+  );
+
+  slotImages = template.slots.map(slot => null);
+
   template.slots.forEach((slot, index) => {
     if (slot.imageData) {
       const image = new Image();
-      image.onload = () => { slotImages[index] = image; renderStudio(); };
+      image.onload = () => {
+        slotImages[index] = image;
+        renderStudio();
+      };
       image.src = slot.imageData;
     }
   });
 }
 
-/* ——— PHOTO SLOT POSITIONS ——— */
+/* ---------- PHOTO SLOT POSITIONS ---------- */
 
 function getSlots() {
   const count = template.photoCount;
   const top = 65;
   const bottom = 1370;
   const gap = template.layoutStyle === "compact" ? 16 : 28;
+
   let height = (bottom - top - gap * (count - 1)) / count;
   let width = 480;
   let x = 60;
@@ -219,20 +220,26 @@ function getSlots() {
     x = 45;
     height = (bottom - top - 18 * (count - 1)) / count;
   }
+
   if (template.layoutStyle === "compact") {
     height = (bottom - top - 16 * (count - 1)) / count;
   }
+
   if (template.layoutStyle === "polaroid") {
     width = 470;
     x = 65;
     height = (bottom - top - 30 * (count - 1)) / count;
   }
+
   return Array.from({ length: count }, (_, index) => ({
-    x, y: top + index * (height + gap), w: width, h: height
+    x,
+    y: top + index * (height + gap),
+    w: width,
+    h: height
   }));
 }
 
-/* ——— IMAGE HELPERS ——— */
+/* ---------- IMAGE HELPERS ---------- */
 
 function loadImage(dataUrl) {
   return new Promise((resolve, reject) => {
@@ -254,6 +261,7 @@ function fileToDataURL(file) {
 
 function roundedRectPath(ctx, x, y, w, h, radius) {
   const r = Math.max(0, Math.min(radius, w / 2, h / 2));
+
   ctx.beginPath();
   ctx.moveTo(x + r, y);
   ctx.arcTo(x + w, y, x + w, y + h, r);
@@ -263,38 +271,45 @@ function roundedRectPath(ctx, x, y, w, h, radius) {
   ctx.closePath();
 }
 
+
+
 function coverImage(ctx, image, x, y, w, h) {
-  const sourceWidth = image.videoWidth || image.naturalWidth || image.width;
-  const sourceHeight = image.videoHeight || image.naturalHeight || image.height;
+  const sourceWidth =
+    image.videoWidth || image.naturalWidth || image.width;
+
+  const sourceHeight =
+    image.videoHeight || image.naturalHeight || image.height;
+
   if (!sourceWidth || !sourceHeight) {
     console.warn("Image dimensions not ready.");
     return;
   }
-  const scale = Math.max(w / sourceWidth, h / sourceHeight);
+
+  const scale = Math.max(
+    w / sourceWidth,
+    h / sourceHeight
+  );
+
   const sw = w / scale;
   const sh = h / scale;
   const sx = (sourceWidth - sw) / 2;
   const sy = (sourceHeight - sh) / 2;
-  ctx.drawImage(image, sx, sy, sw, sh, x, y, w, h);
+
+  ctx.drawImage(
+    image,
+    sx, sy, sw, sh,
+    x, y, w, h
+  );
 }
 
-function getFilter() {
-  switch (template.photoFilter) {
-    case "grayscale": return "grayscale(100%)";
-    case "sepia": return "sepia(100%)";
-    case "warm": return "sepia(30%) saturate(150%) brightness(110%)";
-    case "cool": return "hue-rotate(20deg) saturate(90%)";
-    default: return "none";
-  }
-}
-
-/* ——— BACKDROP ——— */
+/* ---------- BACKDROP DRAWING ---------- */
 
 function drawBackdrop(ctx, width, height) {
   if (backdropImage) {
     coverImage(ctx, backdropImage, 0, 0, width, height);
     return;
   }
+
   if (template.backdropStyle === "gradient") {
     const gradient = ctx.createLinearGradient(0, 0, width, height);
     gradient.addColorStop(0, template.backdropColor);
@@ -303,12 +318,16 @@ function drawBackdrop(ctx, width, height) {
     ctx.fillRect(0, 0, width, height);
     return;
   }
+
   ctx.fillStyle = template.backdropColor;
   ctx.fillRect(0, 0, width, height);
+
   if (template.backdropStyle === "polkadot") {
     ctx.fillStyle = template.backdropColor2;
+
     const dotGap = width / 18;
     const dotRadius = width / 180;
+
     for (let y = dotGap / 2; y < height; y += dotGap) {
       for (let x = dotGap / 2; x < width; x += dotGap) {
         ctx.beginPath();
@@ -321,75 +340,129 @@ function drawBackdrop(ctx, width, height) {
 
 async function loadBackdropFromTemplate() {
   backdropImage = null;
-  if (!template.backdropData) { renderStageBackground(); return; }
+
+  if (!template.backdropData) {
+    renderStageBackground();
+    return;
+  }
+
   try {
     backdropImage = await loadImage(template.backdropData);
-  } catch (e) { console.warn("Backdrop load failed:", e); }
+  } catch (error) {
+    console.warn("Backdrop image could not be loaded.", error);
+  }
+
   renderStageBackground();
 }
 
 function renderStageBackground() {
   const stage = $("stagePreview");
   if (!stage) return;
+
   if (backdropImage) {
     stage.style.backgroundImage = `url("${template.backdropData}")`;
     stage.style.backgroundSize = "cover";
     stage.style.backgroundPosition = "center";
   } else {
     stage.style.backgroundImage = "none";
+
     if (template.backdropStyle === "gradient") {
-      stage.style.background = `linear-gradient(135deg, ${template.backdropColor}, ${template.backdropColor2})`;
+      stage.style.background =
+        `linear-gradient(135deg, ${template.backdropColor}, ${template.backdropColor2})`;
     } else {
       stage.style.background = template.backdropColor;
     }
+
     if (template.backdropStyle === "polkadot") {
-      stage.style.backgroundImage = `radial-gradient(${template.backdropColor2} 1.5px, transparent 1.5px)`;
+      stage.style.backgroundImage =
+        `radial-gradient(${template.backdropColor2} 1.5px, transparent 1.5px)`;
       stage.style.backgroundSize = "18px 18px";
     }
   }
+
   const strip = $("studioStrip");
   strip.style.height = template.zoom + "%";
   $("zoomLabel").textContent = template.zoom + "%";
 }
 
-/* ——— FRAME ——— */
+/* ---------- STRIP DRAWING ---------- */
 
 function drawFrame(ctx, slot) {
   const radius = template.frameRadius;
   const width = template.frameWidth;
+
   if (template.frameStyle === "none" || width <= 0) return;
+
   ctx.save();
   ctx.strokeStyle = template.frameColor;
   ctx.lineWidth = width;
-  if (template.frameStyle === "dashed") ctx.setLineDash([14, 9]);
+
+  if (template.frameStyle === "dashed") {
+    ctx.setLineDash([14, 9]);
+  }
+
   if (template.frameStyle === "double") {
-    roundedRectPath(ctx, slot.x - width, slot.y - width, slot.w + width * 2, slot.h + width * 2, radius);
+    roundedRectPath(
+      ctx,
+      slot.x - width,
+      slot.y - width,
+      slot.w + width * 2,
+      slot.h + width * 2,
+      radius
+    );
     ctx.stroke();
-    roundedRectPath(ctx, slot.x + width, slot.y + width, slot.w - width * 2, slot.h - width * 2, radius);
+
+    roundedRectPath(
+      ctx,
+      slot.x + width,
+      slot.y + width,
+      slot.w - width * 2,
+      slot.h - width * 2,
+      radius
+    );
     ctx.stroke();
   } else {
-    roundedRectPath(ctx, slot.x - width / 2, slot.y - width / 2, slot.w + width, slot.h + width, radius);
+    roundedRectPath(
+      ctx,
+      slot.x - width / 2,
+      slot.y - width / 2,
+      slot.w + width,
+      slot.h + width,
+      radius
+    );
     ctx.stroke();
   }
+
   ctx.restore();
 }
 
 function drawPhotoInSlot(ctx, slot, index, sourcePhotos = capturedPhotos) {
   const slotData = template.slots[index] || {};
   const uploadedImage = slotImages[index];
+
   ctx.save();
+
   roundedRectPath(ctx, slot.x, slot.y, slot.w, slot.h, template.frameRadius);
   ctx.clip();
+
   ctx.fillStyle = slotData.color || "#f3e6e9";
   ctx.fillRect(slot.x, slot.y, slot.w, slot.h);
-  let photo = uploadedImage || sourcePhotos[index];
+
+  let photo = uploadedImage;
+
+  if (!photo && sourcePhotos[index]) {
+    photo = sourcePhotos[index];
+  }
+
   if (photo) {
     ctx.filter = getFilter();
     coverImage(ctx, photo, slot.x, slot.y, slot.w, slot.h);
     ctx.filter = "none";
   }
+
   ctx.restore();
   drawFrame(ctx, slot);
+
   if (template.layoutStyle === "polaroid") {
     ctx.save();
     ctx.fillStyle = "#fffdfb";
@@ -398,47 +471,33 @@ function drawPhotoInSlot(ctx, slot, index, sourcePhotos = capturedPhotos) {
   }
 }
 
-/* ——— DRAW PHOTO STRIP ——— */
-
 function drawStrip(ctx, sourcePhotos = capturedPhotos) {
   ctx.fillStyle = template.stripColor;
   ctx.fillRect(0, 0, STRIP_W, STRIP_H);
+
   const slots = getSlots();
+
   slots.forEach((slot, index) => {
     drawPhotoInSlot(ctx, slot, index, sourcePhotos);
   });
 
-  // FOOTER — WITH SIZE + ROTATE SUPPORT
+  // Footer
   ctx.save();
+  ctx.textAlign = "center";
   ctx.fillStyle = "#8f6a78";
 
-  ctx.save();
-  ctx.translate(STRIP_W / 2, 1490);
-  ctx.rotate((template.footer1Rotate || 0) * Math.PI / 180);
-  ctx.textAlign = "center";
-  ctx.font = `bold ${template.footer1Size}px Georgia`;
-  ctx.fillText(template.footer1 || "PERSIDA", 0, 0);
-  ctx.restore();
+  ctx.font = "bold 34px Georgia";
+  ctx.fillText(template.footer1 || "PERSIDA", STRIP_W / 2, 1490);
 
-  ctx.save();
-  ctx.translate(STRIP_W / 2, 1540);
-  ctx.rotate((template.footer2Rotate || 0) * Math.PI / 180);
-  ctx.textAlign = "center";
-  ctx.font = `${template.footer2Size}px Georgia`;
-  ctx.fillText(template.footer2 || "", 0, 0);
-  ctx.restore();
+  ctx.font = "22px Georgia";
+  ctx.fillText(template.footer2 || "", STRIP_W / 2, 1540);
 
-  ctx.save();
-  ctx.translate(STRIP_W / 2, 1590);
-  ctx.rotate((template.footer3Rotate || 0) * Math.PI / 180);
-  ctx.textAlign = "center";
-  ctx.font = `${template.footer3Size}px Georgia`;
-  ctx.fillText(template.footer3 || "", 0, 0);
-  ctx.restore();
+  ctx.font = "20px Georgia";
+  ctx.fillText(template.footer3 || "", STRIP_W / 2, 1590);
 
   ctx.restore();
 
-  // Custom texts
+  // Custom text
   (template.texts || []).forEach(item => {
     ctx.save();
     ctx.fillStyle = item.color || "#9b657a";
@@ -448,31 +507,45 @@ function drawStrip(ctx, sourcePhotos = capturedPhotos) {
     ctx.restore();
   });
 
-  // Stickers/elements
+  // Stickers / decorations
   (template.stickers || []).forEach((item, index) => {
     ctx.save();
+
     if (elementImages[index]) {
-      ctx.drawImage(elementImages[index], item.x - item.size / 2, item.y - item.size / 2, item.size, item.size);
+      ctx.drawImage(
+        elementImages[index],
+        item.x - item.size / 2,
+        item.y - item.size / 2,
+        item.size,
+        item.size
+      );
     } else {
       ctx.font = `${item.size || 48}px Arial`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(item.emoji || "♡", item.x, item.y);
     }
+
     ctx.restore();
   });
 }
 
 function drawFinalComposition(ctx, sourcePhotos = capturedPhotos) {
   drawBackdrop(ctx, OUTPUT_W, OUTPUT_H);
+
   const stripHeight = OUTPUT_H * (template.zoom / 100) * 0.82;
   const stripWidth = stripHeight / 3;
+
   const x = (OUTPUT_W - stripWidth) / 2;
   const y = (OUTPUT_H - stripHeight) / 2;
+
   const stripCanvas = document.createElement("canvas");
   stripCanvas.width = STRIP_W;
   stripCanvas.height = STRIP_H;
-  drawStrip(stripCanvas.getContext("2d"), sourcePhotos);
+
+  const stripCtx = stripCanvas.getContext("2d");
+  drawStrip(stripCtx, sourcePhotos);
+
   ctx.save();
   ctx.shadowColor = "#00000035";
   ctx.shadowBlur = 24;
@@ -481,16 +554,20 @@ function drawFinalComposition(ctx, sourcePhotos = capturedPhotos) {
   ctx.restore();
 }
 
-/* ——— STUDIO RENDER ——— */
+/* ---------- STUDIO PREVIEW ---------- */
 
 function renderStudio() {
   if (!template) return;
+
   readStudioControls();
   renderStageBackground();
+
   const canvas = $("studioStrip");
   const ctx = canvas.getContext("2d");
+
   ctx.clearRect(0, 0, STRIP_W, STRIP_H);
   drawStrip(ctx, capturedPhotos);
+
   renderSlotEditors();
   renderTextEditors();
   renderElementEditors();
@@ -499,4 +576,1162 @@ function renderStudio() {
 function renderSlotEditors() {
   const container = $("slotEditors");
   container.innerHTML = "";
-  for (let i = 0; i <
+
+  for (let i = 0; i < template.photoCount; i++) {
+    const slot = template.slots[i];
+
+    const editor = document.createElement("div");
+    editor.className = "slot-editor";
+
+    editor.innerHTML = `
+      <strong>PHOTO FRAME ${i + 1}</strong>
+      <div class="field">
+        <label>UPLOAD PHOTO</label>
+        <input type="file" accept="image/*" data-slot-upload="${i}">
+      </div>
+      <div class="field">
+        <label>FRAME BACKGROUND COLOUR</label>
+        <input type="color" value="${slot.color || "#f3e6e9"}"
+          data-slot-color="${i}">
+      </div>
+      <button type="button" class="small-btn" data-slot-remove="${i}">
+        REMOVE UPLOADED PHOTO
+      </button>
+    `;
+
+    container.appendChild(editor);
+  }
+
+  container.querySelectorAll("[data-slot-upload]").forEach(input => {
+    input.addEventListener("change", async event => {
+      const index = Number(event.target.dataset.slotUpload);
+      const file = event.target.files[0];
+      if (!file) return;
+
+      try {
+        const data = await fileToDataURL(file);
+        template.slots[index].imageData = data;
+        slotImages[index] = await loadImage(data);
+        renderStudio();
+      } catch (error) {
+        alert("Unable to load this photo.");
+      }
+    });
+  });
+
+  container.querySelectorAll("[data-slot-color]").forEach(input => {
+    input.addEventListener("input", event => {
+      const index = Number(event.target.dataset.slotColor);
+      template.slots[index].color = event.target.value;
+      renderStudio();
+    });
+  });
+
+  container.querySelectorAll("[data-slot-remove]").forEach(button => {
+    button.addEventListener("click", () => {
+      const index = Number(button.dataset.slotRemove);
+      template.slots[index].imageData = "";
+      slotImages[index] = null;
+      renderStudio();
+    });
+  });
+}
+
+
+function renderTextEditors() {
+  const container = $("textEditors");
+  container.innerHTML = "";
+
+  template.texts.forEach((item, index) => {
+    const row = document.createElement("div");
+    row.className = "slot-editor";
+
+    row.innerHTML = `
+      <strong>TEXT ${index + 1}: ${escapeHTML(item.text)}</strong>
+      <div class="field">
+        <button class="small-btn" type="button"
+          data-edit-text="${index}">
+          EDIT TEXT
+        </button>
+        <button class="small-btn" type="button"
+          data-delete-text="${index}">
+          DELETE TEXT
+        </button>
+      </div>
+    `;
+
+    container.appendChild(row);
+  });
+
+  container.querySelectorAll("[data-edit-text]").forEach(button => {
+    button.addEventListener("click", () => {
+      const index = Number(button.dataset.editText);
+      const item = template.texts[index];
+
+      selectedTextIndex = index;
+
+      $("newText").value = item.text;
+      $("newFont").value = item.font;
+      $("newSize").value = item.size;
+      $("newColor").value = item.color;
+
+      $("addTextBtn").textContent = "UPDATE TEXT";
+
+      $("newText").scrollIntoView({
+        behavior: "smooth",
+        block: "center"
+      });
+    });
+  });
+
+  container.querySelectorAll("[data-delete-text]").forEach(button => {
+    button.addEventListener("click", () => {
+      const index = Number(button.dataset.deleteText);
+
+      template.texts.splice(index, 1);
+
+      if (selectedTextIndex === index) {
+        selectedTextIndex = -1;
+        $("addTextBtn").textContent = "ADD TEXT TO STRIP";
+      } else if (selectedTextIndex > index) {
+        selectedTextIndex--;
+      }
+
+      renderStudio();
+    });
+  });
+}
+
+
+function renderElementEditors() {
+  const container = $("elementEditors");
+  container.innerHTML = "";
+
+  template.stickers.forEach((item, index) => {
+    const row = document.createElement("div");
+    row.className = "slot-editor";
+
+    row.innerHTML = `
+      <strong>ELEMENT ${index + 1}: ${escapeHTML(item.emoji || "Uploaded image")}</strong>
+      <button class="small-btn" type="button" data-delete-element="${index}">
+        DELETE ELEMENT
+      </button>
+    `;
+
+    container.appendChild(row);
+  });
+
+  container.querySelectorAll("[data-delete-element]").forEach(button => {
+    button.addEventListener("click", () => {
+      const index = Number(button.dataset.deleteElement);
+      template.stickers.splice(index, 1);
+      elementImages.splice(index, 1);
+      renderStudio();
+    });
+  });
+}
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
+/* ---------- STUDIO INTERACTIONS ---------- */
+
+function bindStudioControls() {
+  const controlIds = [
+    "photoCount", "layoutStyle", "stripColor", "photoFilter",
+    "frameStyle", "frameColor", "frameWidth", "frameRadius",
+    "backdropColor", "backdropColor2", "backdropStyle",
+    "footer1", "footer2", "footer3"
+  ];
+
+  controlIds.forEach(id => {
+    $(id).addEventListener("input", () => {
+      readStudioControls();
+
+      if (id === "photoCount") {
+        template.photoCount = Number($("photoCount").value);
+        ensureSlots();
+      }
+
+      renderStudio();
+    });
+
+    $(id).addEventListener("change", () => {
+      readStudioControls();
+      renderStudio();
+    });
+  });
+
+  $("zoomSlider").addEventListener("input", () => {
+    template.zoom = Number($("zoomSlider").value);
+    renderStageBackground();
+  });
+
+  $("backdropUpload").addEventListener("change", async event => {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    try {
+      template.backdropData = await fileToDataURL(file);
+      await loadBackdropFromTemplate();
+      renderStudio();
+    } catch (error) {
+      alert("Unable to load backdrop image.");
+    }
+  });
+
+  $("removeBackdropBtn").addEventListener("click", () => {
+    template.backdropData = "";
+    backdropImage = null;
+    $("backdropUpload").value = "";
+    renderStageBackground();
+    renderStudio();
+  });
+
+  $("addTextBtn").addEventListener("click", () => {
+    const text = $("newText").value.trim();
+    if (!text) {
+      alert("Please enter your text first.");
+      return;
+    }
+
+    template.texts.push({
+      text,
+      font: $("newFont").value,
+      size: Number($("newSize").value) || 42,
+      color: $("newColor").value,
+      x: STRIP_W / 2,
+      y: 1660 + template.texts.length * 45
+    });
+
+    $("newText").value = "";
+    renderStudio();
+  });
+
+  $("addStickerBtn").addEventListener("click", () => {
+    template.stickers.push({
+      emoji: $("stickerChoice").value,
+      x: 500,
+      y: 1680 - template.stickers.length * 60,
+      size: 48
+    });
+
+    elementImages.push(null);
+    renderStudio();
+  });
+
+  $("elementUpload").addEventListener("change", async event => {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    try {
+      const data = await fileToDataURL(file);
+      const image = await loadImage(data);
+
+      template.stickers.push({
+        emoji: "",
+        imageData: data,
+        x: STRIP_W / 2,
+        y: 1680 - template.stickers.length * 60,
+        size: 100
+      });
+
+      elementImages.push(image);
+      renderStudio();
+      event.target.value = "";
+    } catch (error) {
+      alert("Unable to load element image.");
+    }
+  });
+
+  $("refreshPreviewBtn").addEventListener("click", () => {
+    readStudioControls();
+    renderStudio();
+  });
+
+  $("useSessionBtn").addEventListener("click", () => {
+    readStudioControls();
+    saveSessionTemplate();
+    alert("Design saved for the next photo session.");
+  });
+
+  $("saveDefaultBtn").addEventListener("click", () => {
+    readStudioControls();
+
+    try {
+      localStorage.setItem(
+        "persida12_default_template",
+        JSON.stringify(template)
+      );
+      alert("Default design saved on this device.");
+    } catch (error) {
+      alert("Unable to save. The design or uploaded images may be too large.");
+    }
+  });
+
+  // Drag text and decorations on the strip preview
+  $("studioStrip").addEventListener("pointerdown", startDrag);
+  $("studioStrip").addEventListener("pointermove", moveDrag);
+  $("studioStrip").addEventListener("pointerup", stopDrag);
+  $("studioStrip").addEventListener("pointercancel", stopDrag);
+}
+
+function startDrag(event) {
+  const canvas = $("studioStrip");
+  const rect = canvas.getBoundingClientRect();
+
+  const x = (event.clientX - rect.left) * STRIP_W / rect.width;
+  const y = (event.clientY - rect.top) * STRIP_H / rect.height;
+
+  let nearest = null;
+  let nearestDistance = 100;
+
+  template.texts.forEach((item, index) => {
+    const distance = Math.hypot(item.x - x, item.y - y);
+    if (distance < nearestDistance) {
+      nearest = { type: "text", index };
+      nearestDistance = distance;
+    }
+  });
+
+  template.stickers.forEach((item, index) => {
+    const distance = Math.hypot(item.x - x, item.y - y);
+    if (distance < nearestDistance) {
+      nearest = { type: "sticker", index };
+      nearestDistance = distance;
+    }
+  });
+
+  selectedDragItem = nearest;
+  if (selectedDragItem) canvas.setPointerCapture(event.pointerId);
+}
+
+function moveDrag(event) {
+  if (!selectedDragItem) return;
+
+  const canvas = $("studioStrip");
+  const rect = canvas.getBoundingClientRect();
+
+  const x = (event.clientX - rect.left) * STRIP_W / rect.width;
+  const y = (event.clientY - rect.top) * STRIP_H / rect.height;
+
+  const item = selectedDragItem.type === "text"
+    ? template.texts[selectedDragItem.index]
+    : template.stickers[selectedDragItem.index];
+
+  item.x = Math.max(0, Math.min(STRIP_W, x));
+  item.y = Math.max(0, Math.min(STRIP_H, y));
+
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, STRIP_W, STRIP_H);
+  drawStrip(ctx, capturedPhotos);
+}
+
+function stopDrag() {
+  selectedDragItem = null;
+}
+
+/* ---------- SAVE SESSION DESIGN ---------- */
+
+function saveSessionTemplate() {
+  try {
+    sessionStorage.setItem(
+      "persida12_session_template",
+      JSON.stringify(template)
+    );
+  } catch (error) {
+    console.warn("Session design could not be saved.", error);
+  }
+}
+
+function getSavedTemplate() {
+  try {
+    const session = sessionStorage.getItem("persida12_session_template");
+    const saved = session || localStorage.getItem("persida12_default_template");
+
+    if (saved) {
+      return {
+        ...createDefaultTemplate(),
+        ...JSON.parse(saved)
+      };
+    }
+  } catch (error) {
+    console.warn("Saved template could not be loaded.", error);
+  }
+
+  return createDefaultTemplate();
+}
+
+/* ---------- CAMERA ---------- */
+
+
+async function startCamera() {
+  stopCamera();
+
+  const video = $("cameraVideo");
+
+  if (!navigator.mediaDevices?.getUserMedia) {
+    throw new Error("Camera requires HTTPS or browser permission.");
+  }
+
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: {
+        facingMode: "user",
+        width: { ideal: 1280 },
+        height: { ideal: 960 }
+      }
+    });
+
+    video.setAttribute("autoplay", "");
+    video.setAttribute("playsinline", "");
+    video.muted = true;
+    video.srcObject = cameraStream;
+
+    await video.play();
+
+    $("cameraStatus").textContent =
+      "Camera ready. Press the button to begin.";
+
+    $("captureBtn").disabled = false;
+
+  } catch (error) {
+    console.error("Camera error:", error);
+
+    $("cameraStatus").textContent =
+      "Camera error: " + error.name +
+      ". Please allow camera access in Safari Settings.";
+
+    $("captureBtn").disabled = true;
+    throw error;
+  }
+}
+
+
+function stopCamera() {
+  if (cameraStream) {
+    cameraStream.getTracks().forEach(track => track.stop());
+    cameraStream = null;
+  }
+
+  const video = $("cameraVideo");
+  if (video) video.srcObject = null;
+}
+
+function wait(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function showCountdown(number) {
+  $("cameraCount").textContent = number;
+}
+
+async function countdown(seconds) {
+  for (let count = seconds; count > 0; count--) {
+    showCountdown(count);
+    await wait(1000);
+  }
+
+  showCountdown("Smile!");
+  await wait(350);
+  showCountdown("");
+}
+
+/* ---------- CAPTURE STILL PHOTO ---------- */
+
+
+async function captureStill() {
+  const video = $("cameraVideo");
+
+  if (!video || !cameraStream) {
+    throw new Error("Camera stream is unavailable.");
+  }
+
+  if (video.readyState < 2) {
+    await new Promise((resolve, reject) => {
+      const timeout = setTimeout(
+        () => reject(new Error("Camera frame timeout.")),
+        5000
+      );
+
+      video.addEventListener("loadeddata", () => {
+        clearTimeout(timeout);
+        resolve();
+      }, { once: true });
+    });
+  }
+
+  const sourceWidth = video.videoWidth;
+  const sourceHeight = video.videoHeight;
+
+  if (!sourceWidth || !sourceHeight) {
+    throw new Error("Camera frame is empty.");
+  }
+
+  const canvas = document.createElement("canvas");
+  canvas.width = 1080;
+  canvas.height = 810;
+
+  const ctx = canvas.getContext("2d");
+
+  const scale = Math.max(
+    canvas.width / sourceWidth,
+    canvas.height / sourceHeight
+  );
+
+  const sw = canvas.width / scale;
+  const sh = canvas.height / scale;
+  const sx = (sourceWidth - sw) / 2;
+  const sy = (sourceHeight - sh) / 2;
+
+  ctx.translate(canvas.width, 0);
+  ctx.scale(-1, 1);
+
+  ctx.drawImage(
+    video,
+    sx, sy, sw, sh,
+    0, 0, canvas.width, canvas.height
+  );
+
+  const blob = await new Promise((resolve, reject) => {
+    canvas.toBlob(result => {
+      if (result) resolve(result);
+      else reject(new Error("Photo creation failed."));
+    }, "image/jpeg", 0.92);
+  });
+
+  const url = URL.createObjectURL(blob);
+  const image = new Image();
+
+  await new Promise((resolve, reject) => {
+    image.onload = resolve;
+    image.onerror = reject;
+    image.src = url;
+  });
+
+  URL.revokeObjectURL(url);
+  return image;
+}
+
+/* ---------- RECORD A SHORT CLIP FOR EACH PHOTO ---------- */
+
+function chooseRecorderMime() {
+  if (!window.MediaRecorder) return "";
+
+  const types = [
+    "video/mp4",
+    "video/webm;codecs=vp9",
+    "video/webm;codecs=vp8",
+    "video/webm"
+  ];
+
+  return types.find(type => MediaRecorder.isTypeSupported(type)) || "";
+}
+
+async function recordShortClip(seconds) {
+  if (!cameraStream || !window.MediaRecorder) return null;
+
+  return new Promise(resolve => {
+    let recorder;
+
+    try {
+      const mimeType = chooseRecorderMime();
+      recorder = new MediaRecorder(
+        cameraStream,
+        mimeType ? { mimeType } : undefined
+      );
+    } catch (error) {
+      console.warn("Clip recording is unavailable.", error);
+      resolve(null);
+      return;
+    }
+
+    const chunks = [];
+
+    recorder.ondataavailable = event => {
+      if (event.data && event.data.size > 0) {
+        chunks.push(event.data);
+      }
+    };
+
+    recorder.onerror = () => resolve(null);
+
+    recorder.onstop = () => {
+      if (!chunks.length) {
+        resolve(null);
+        return;
+      }
+
+      resolve(new Blob(chunks, {
+        type: recorder.mimeType || "video/webm"
+      }));
+    };
+
+    recorder.start();
+
+    setTimeout(() => {
+      if (recorder.state !== "inactive") recorder.stop();
+    }, seconds * 1000);
+  });
+}
+
+/* ---------- PHOTO SESSION ---------- */
+
+async function startPhotoSession() {
+  if (recording) return;
+
+  if (!cameraStream) {
+    alert("Camera is not ready. Please allow camera access.");
+    return;
+  }
+
+  recording = true;
+  capturedPhotos = [];
+  capturedClips = [];
+
+  const count = template.photoCount;
+  $("captureBtn").disabled = true;
+
+  try {
+    for (let i = 0; i < count; i++) {
+      $("cameraStatus").textContent =
+        `Photo ${i + 1} of ${count} · Get ready!`;
+
+      $("progressInner").style.width =
+        `${(i / count) * 100}%`;
+
+      await countdown(5);
+
+      // Record a short moving clip around the capture moment.
+      const clipPromise = recordShortClip(CAPTURE_SECONDS);
+      await wait(250);
+
+      const still = await captureStill();
+      if (!still) throw new Error("Could not capture photo.");
+
+      capturedPhotos.push(still);
+
+      const clip = await clipPromise;
+      capturedClips.push(clip);
+
+      $("progressInner").style.width =
+        `${((i + 1) / count) * 100}%`;
+
+      await wait(500);
+    }
+
+    $("cameraStatus").textContent = "Preparing your memories...";
+    stopCamera();
+
+    await createFinalResults();
+    openResult();
+  } catch (error) {
+    console.error(error);
+    $("cameraStatus").textContent =
+      "Something went wrong. Please try again.";
+    $("captureBtn").disabled = false;
+  } finally {
+    recording = false;
+    $("cameraCount").textContent = "";
+  }
+}
+
+/* ---------- STATIC FINAL IMAGE ---------- */
+
+async function canvasToBlob(canvas, type = "image/jpeg", quality = 0.94) {
+  return new Promise(resolve => {
+    canvas.toBlob(resolve, type, quality);
+  });
+}
+
+async function createStaticImage() {
+  const canvas = document.createElement("canvas");
+  canvas.width = OUTPUT_W;
+  canvas.height = OUTPUT_H;
+
+  const ctx = canvas.getContext("2d");
+  drawFinalComposition(ctx, capturedPhotos);
+
+  finalImageBlob = await canvasToBlob(canvas, "image/jpeg", 0.94);
+
+  if (!finalImageBlob) {
+    throw new Error("Could not create final image.");
+  }
+
+  if (finalImageUrl) URL.revokeObjectURL(finalImageUrl);
+  finalImageUrl = URL.createObjectURL(finalImageBlob);
+
+  $("staticPreview").src = finalImageUrl;
+  $("downloadStaticBtn").disabled = false;
+}
+
+/* ---------- COMPOSITE LIVE VIDEO ---------- */
+
+async function createLiveVideo() {
+  const message = $("liveMessage");
+
+  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
+    message.textContent =
+      "Live video recording is not supported by this browser. You can still download the static photo.";
+    $("downloadLiveBtn").disabled = true;
+    return;
+  }
+
+  const canvas = document.createElement("canvas");
+  canvas.width = OUTPUT_W;
+  canvas.height = OUTPUT_H;
+
+  const ctx = canvas.getContext("2d");
+  const stream = canvas.captureStream(24);
+
+  const mimeType = chooseRecorderMime();
+
+  let recorder;
+
+  try {
+    recorder = new MediaRecorder(
+      stream,
+      mimeType ? { mimeType } : undefined
+    );
+  } catch (error) {
+    message.textContent = "This browser cannot create the live video.";
+    return;
+  }
+
+  const chunks = [];
+
+  recorder.ondataavailable = event => {
+    if (event.data && event.data.size) chunks.push(event.data);
+  };
+
+  const videos = [];
+
+  for (let i = 0; i < capturedClips.length; i++) {
+    const clip = capturedClips[i];
+
+    if (!clip) {
+      videos.push(null);
+      continue;
+    }
+
+    const video = document.createElement("video");
+    video.src = URL.createObjectURL(clip);
+    video.muted = true;
+    video.loop = true;
+    video.playsInline = true;
+
+    await new Promise(resolve => {
+      video.onloadeddata = resolve;
+      video.onerror = resolve;
+      video.load();
+    });
+
+    videos.push(video);
+  }
+
+  const slots = getSlots();
+
+  function drawVideoFrame() {
+    drawBackdrop(ctx, OUTPUT_W, OUTPUT_H);
+
+    const stripHeight = OUTPUT_H * (template.zoom / 100) * 0.82;
+    const stripWidth = stripHeight / 3;
+    const stripX = (OUTPUT_W - stripWidth) / 2;
+    const stripY = (OUTPUT_H - stripHeight) / 2;
+
+    const stripCanvas = document.createElement("canvas");
+    stripCanvas.width = STRIP_W;
+    stripCanvas.height = STRIP_H;
+
+    const stripCtx = stripCanvas.getContext("2d");
+    stripCtx.fillStyle = template.stripColor;
+    stripCtx.fillRect(0, 0, STRIP_W, STRIP_H);
+
+    slots.forEach((slot, index) => {
+      const video = videos[index];
+
+      if (video && video.readyState >= 2) {
+        stripCtx.save();
+        roundedRectPath(
+          stripCtx,
+          slot.x,
+          slot.y,
+          slot.w,
+          slot.h,
+          template.frameRadius
+        );
+        stripCtx.clip();
+        stripCtx.fillStyle = template.slots[index].color || "#f3e6e9";
+        stripCtx.fillRect(slot.x, slot.y, slot.w, slot.h);
+        stripCtx.filter = getFilter();
+        coverImage(stripCtx, video, slot.x, slot.y, slot.w, slot.h);
+        stripCtx.filter = "none";
+        stripCtx.restore();
+        drawFrame(stripCtx, slot);
+      } else {
+        drawPhotoInSlot(stripCtx, slot, index, capturedPhotos);
+      }
+    });
+
+    // Footer and decorations remain visible in the moving video.
+    stripCtx.save();
+    stripCtx.textAlign = "center";
+    stripCtx.fillStyle = "#8f6a78";
+    stripCtx.font = "bold 34px Georgia";
+    stripCtx.fillText(template.footer1 || "PERSIDA", STRIP_W / 2, 1490);
+    stripCtx.font = "22px Georgia";
+    stripCtx.fillText(template.footer2 || "", STRIP_W / 2, 1540);
+    stripCtx.font = "20px Georgia";
+    stripCtx.fillText(template.footer3 || "", STRIP_W / 2, 1590);
+    stripCtx.restore();
+
+    template.texts.forEach(item => {
+      stripCtx.save();
+      stripCtx.fillStyle = item.color;
+      stripCtx.textAlign = "center";
+      stripCtx.font = `${item.size}px "${item.font}"`;
+      stripCtx.fillText(item.text, item.x, item.y);
+      stripCtx.restore();
+    });
+
+    template.stickers.forEach((item, index) => {
+      stripCtx.save();
+      if (elementImages[index]) {
+        stripCtx.drawImage(
+          elementImages[index],
+          item.x - item.size / 2,
+          item.y - item.size / 2,
+          item.size,
+          item.size
+        );
+      } else {
+        stripCtx.font = `${item.size}px Arial`;
+        stripCtx.textAlign = "center";
+        stripCtx.fillText(item.emoji || "♡", item.x, item.y);
+      }
+      stripCtx.restore();
+    });
+
+    ctx.save();
+    ctx.shadowColor = "#00000035";
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetY = 8;
+    ctx.drawImage(stripCanvas, stripX, stripY, stripWidth, stripHeight);
+    ctx.restore();
+  }
+
+  // Start every photo clip so they play simultaneously in the strip.
+  videos.forEach(video => {
+    if (video) {
+      video.currentTime = 0;
+      video.play().catch(() => {});
+    }
+  });
+
+  drawVideoFrame();
+
+  recorder.start();
+
+  const frameTimer = setInterval(drawVideoFrame, 1000 / 24);
+
+  await wait(LIVE_VIDEO_SECONDS * 1000);
+
+  clearInterval(frameTimer);
+
+  const recordingFinished = new Promise(resolve => {
+    recorder.onstop = resolve;
+  });
+
+  recorder.stop();
+  await recordingFinished;
+
+  stream.getTracks().forEach(track => track.stop());
+
+  videos.forEach(video => {
+    if (video && video.src) URL.revokeObjectURL(video.src);
+  });
+
+  if (!chunks.length) {
+    message.textContent = "Unable to create live video on this browser.";
+    return;
+  }
+
+  liveVideoBlob = new Blob(chunks, {
+    type: recorder.mimeType || "video/webm"
+  });
+
+  if (liveVideoUrl) URL.revokeObjectURL(liveVideoUrl);
+  liveVideoUrl = URL.createObjectURL(liveVideoBlob);
+
+  $("livePreview").src = liveVideoUrl;
+  $("downloadLiveBtn").disabled = false;
+
+  message.textContent =
+    "Your moving photostrip is ready. All photo frames play together.";
+}
+
+/* ---------- PREPARE RESULTS ---------- */
+
+async function createFinalResults() {
+  $("uploadBtn").disabled = true;
+  $("downloadStaticBtn").disabled = true;
+  $("downloadLiveBtn").disabled = true;
+  $("liveMessage").textContent = "Creating your live memory...";
+
+  await createStaticImage();
+  await createLiveVideo();
+
+  $("uploadBtn").disabled = false;
+}
+
+/* ---------- DOWNLOADS ---------- */
+
+function downloadBlob(blob, filename) {
+  if (!blob) return;
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+function downloadStatic() {
+  downloadBlob(finalImageBlob, "PERSIDA12-Photostrip.jpg");
+}
+
+function downloadLive() {
+  const extension = liveVideoBlob &&
+    liveVideoBlob.type.includes("mp4") ? "mp4" : "webm";
+
+  downloadBlob(liveVideoBlob, `PERSIDA12-Live-Memory.${extension}`);
+}
+
+/* ---------- QR CODE LIBRARY ---------- */
+
+function loadQRCodeLibrary() {
+  return new Promise((resolve, reject) => {
+    if (window.QRCode) {
+      resolve();
+      return;
+    }
+
+    const script = document.createElement("script");
+    script.src =
+      "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+
+    script.onload = resolve;
+    script.onerror = reject;
+
+    document.head.appendChild(script);
+  });
+}
+
+/* ---------- UPLOAD TO GOOGLE DRIVE ---------- */
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onloadend = () => {
+      const result = String(reader.result);
+      resolve(result.split(",")[1]);
+    };
+
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function uploadToGallery() {
+  if (
+    !APPS_SCRIPT_URL ||
+    APPS_SCRIPT_URL.includes("PASTE_YOUR")
+  ) {
+    alert(
+      "Please add your Google Apps Script Web App URL in script.js before uploading and generating a QR code."
+    );
+    return;
+  }
+
+  if (!finalImageBlob) {
+    alert("Your photostrip is not ready yet.");
+    return;
+  }
+
+  const button = $("uploadBtn");
+  button.disabled = true;
+  button.textContent = "UPLOADING...";
+
+  $("qrBox").classList.remove("hidden");
+  $("uploadMessage").textContent = "Preparing your photos and video...";
+
+  try {
+    const files = [];
+
+    files.push({
+      name: "PERSIDA12-Photostrip.jpg",
+      mimeType: "image/jpeg",
+      base64: await blobToBase64(finalImageBlob)
+    });
+
+    for (let i = 0; i < capturedPhotos.length; i++) {
+      const photoCanvas = document.createElement("canvas");
+      photoCanvas.width = capturedPhotos[i].naturalWidth;
+      photoCanvas.height = capturedPhotos[i].naturalHeight;
+
+      photoCanvas.getContext("2d").drawImage(
+        capturedPhotos[i],
+        0,
+        0
+      );
+
+      const photoBlob = await canvasToBlob(
+        photoCanvas,
+        "image/jpeg",
+        0.9
+      );
+
+      files.push({
+        name: `PERSIDA12-Photo-${i + 1}.jpg`,
+        mimeType: "image/jpeg",
+        base64: await blobToBase64(photoBlob)
+      });
+    }
+
+    if (liveVideoBlob) {
+      const extension = liveVideoBlob.type.includes("mp4")
+        ? "mp4"
+        : "webm";
+
+      files.push({
+        name: `PERSIDA12-Live-Memory.${extension}`,
+        mimeType: liveVideoBlob.type || "video/webm",
+        base64: await blobToBase64(liveVideoBlob)
+      });
+    }
+
+    $("uploadMessage").textContent = "Uploading to Google Drive...";
+
+    const response = await fetch(APPS_SCRIPT_URL, {
+      method: "POST",
+      body: JSON.stringify({
+        event: "PERSIDA 12 Appreciation Night",
+        date: "17.11.2026",
+        files
+      })
+    });
+
+    if (!response.ok) {
+      throw new Error(`Upload failed: ${response.status}`);
+    }
+
+    const result = await response.json();
+
+    const folderUrl =
+      result.folderUrl ||
+      result.url ||
+      result.driveUrl;
+
+    if (!folderUrl) {
+      throw new Error(
+        "Upload response did not include a folder URL. Check your Apps Script response."
+      );
+    }
+
+    await loadQRCodeLibrary();
+
+    $("qrImage").innerHTML = "";
+
+    new QRCode($("qrImage"), {
+      text: folderUrl,
+      width: 200,
+      height: 200,
+      correctLevel: QRCode.CorrectLevel.H
+    });
+
+    $("uploadMessage").textContent =
+      "Done! Scan this QR code to access your photos and video.";
+
+    button.textContent = "SAVED TO GALLERY";
+  } catch (error) {
+    console.error(error);
+    $("uploadMessage").textContent =
+      "Upload failed. Please check your internet connection and Apps Script setup.";
+
+    button.disabled = false;
+    button.textContent = "TRY UPLOAD AGAIN";
+  }
+}
+
+/* ---------- RETAKE ---------- */
+
+function retakePhotos() {
+  capturedPhotos = [];
+  capturedClips = [];
+
+  finalImageBlob = null;
+  liveVideoBlob = null;
+
+  if (finalImageUrl) URL.revokeObjectURL(finalImageUrl);
+  if (liveVideoUrl) URL.revokeObjectURL(liveVideoUrl);
+
+  finalImageUrl = "";
+  liveVideoUrl = "";
+
+  $("qrImage").innerHTML = "";
+  $("qrBox").classList.add("hidden");
+  $("progressInner").style.width = "0%";
+
+  openCamera();
+}
+
+/* ---------- INITIALISE BUTTONS ---------- */
+
+function bindNavigation() {
+  $("openCameraBtn").addEventListener("click", openCamera);
+  $("openStudioBtn").addEventListener("click", openStudio);
+
+  $("studioBackBtn").addEventListener("click", openHome);
+  $("cameraBackBtn").addEventListener("click", openHome);
+
+  $("captureBtn").addEventListener("click", startPhotoSession);
+
+  $("downloadStaticBtn").addEventListener("click", downloadStatic);
+  $("downloadLiveBtn").addEventListener("click", downloadLive);
+
+  $("uploadBtn").addEventListener("click", uploadToGallery);
+  $("retakeBtn").addEventListener("click", retakePhotos);
+}
+
+/* ---------- START APP ---------- */
+
+async function initialise() {
+  template = getSavedTemplate();
+
+  ensureSlots();
+  applyTemplateControls();
+
+  bindNavigation();
+  bindStudioControls();
+
+  renderStudio();
+  showPage("home");
+
+  console.log("PERSIDA 12 Photobooth is ready.");
+}
+
+document.addEventListener("DOMContentLoaded", initialise);document.addEventListener("DOMContentLoaded", initialise);
