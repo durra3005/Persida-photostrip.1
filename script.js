@@ -1,5 +1,5 @@
 /* =========================================================
-   PERSIDA 12 PHOTOBOOTH — Footer Boleh Ubah Saiz & Putar
+   PERSIDA 12 PHOTOBOOTH — Versi Lengkap & Diperbaiki
    ========================================================= */
 
 const APPS_SCRIPT_URL = "PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE";
@@ -68,6 +68,9 @@ function createDefaultTemplate() {
     footer1Rotate: 0,
     footer2Rotate: 0,
     footer3Rotate: 0,
+    footer1Font: "Georgia",
+    footer2Font: "Georgia",
+    footer3Font: "Georgia",
 
     texts: [],
     stickers: [],
@@ -159,6 +162,9 @@ function readStudioControls() {
   template.footer1Rotate = Number($("footer1Rotate").value || 0);
   template.footer2Rotate = Number($("footer2Rotate").value || 0);
   template.footer3Rotate = Number($("footer3Rotate").value || 0);
+  template.footer1Font = $("footer1Font").value || "Georgia";
+  template.footer2Font = $("footer2Font").value || "Georgia";
+  template.footer3Font = $("footer3Font").value || "Georgia";
 
   ensureSlots();
 }
@@ -190,6 +196,9 @@ function applyTemplateControls() {
   $("footer1Rotate").value = template.footer1Rotate;
   $("footer2Rotate").value = template.footer2Rotate;
   $("footer3Rotate").value = template.footer3Rotate;
+  $("footer1Font").value = template.footer1Font;
+  $("footer2Font").value = template.footer2Font;
+  $("footer3Font").value = template.footer3Font;
 
   loadBackdropFromTemplate();
 }
@@ -518,7 +527,7 @@ function drawStrip(ctx, sourcePhotos = capturedPhotos) {
     drawPhotoInSlot(ctx, slot, index, sourcePhotos);
   });
 
-  // Footer — Boleh Ubah Saiz & Putar
+  // Footer — Boleh Ubah Font, Saiz & Putar
   ctx.save();
   ctx.textAlign = "center";
   ctx.fillStyle = "#8f6a78";
@@ -526,56 +535,22 @@ function drawStrip(ctx, sourcePhotos = capturedPhotos) {
   // FOOTER 1
   ctx.save();
   ctx.translate(STRIP_W / 2, 1490);
-  ctx.rotate((template.footer1Rotate || 0) * Math.PI / 180);
-  ctx.font = `bold ${template.footer1Size || 34}px Georgia`;
+  ctx.rotate(((template.footer1Rotate || 0) * Math.PI) / 180);
+  ctx.font = `bold ${template.footer1Size || 34}px "${template.footer1Font || "Georgia"}"`;
   ctx.fillText(template.footer1 || "PERSIDA", 0, 0);
   ctx.restore();
 
   // FOOTER 2
   ctx.save();
   ctx.translate(STRIP_W / 2, 1540);
-  ctx.rotate((template.footer2Rotate || 0) * Math.PI / 180);
-  ctx.font = `${template.footer2Size || 22}px Georgia`;
+  ctx.rotate(((template.footer2Rotate || 0) * Math.PI) / 180);
+  ctx.font = `${template.footer2Size || 22}px "${template.footer2Font || "Georgia"}"`;
   ctx.fillText(template.footer2 || "", 0, 0);
   ctx.restore();
 
   // FOOTER 3
   ctx.save();
   ctx.translate(STRIP_W / 2, 1590);
-  ctx.rotate((template.footer3Rotate || 0) * Math.PI / 180);
-  ctx.font = `${template.footer3Size || 20}px Georgia`;
-  ctx.fillText(template.footer3 || "", 0, 0);
-  ctx.restore();
-
-  ctx.restore();
-
-  // Custom text
-  (template.texts || []).forEach(item => {
-    ctx.save();
-    ctx.fillStyle = item.color || "#9b657a";
-    ctx.textAlign = "center";
-    ctx.font = `${item.size || 42}px "${item.font || "Georgia"}"`;
-    ctx.fillText(item.text, item.x, item.y);
-    ctx.restore();
-  });
-
-  // Stickers / decorations
-  (template.stickers || []).forEach((item, index) => {
-    ctx.save();
-
-    if (elementImages[index]) {
-      ctx.drawImage(
-        elementImages[index],
-        item.x - item.size / 2,
-        item.y - item.size / 2,
-        item.size,
-        item.size
-      );
-    } else {
-      ctx.font = `${item.size || 48}px Arial`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(item.emoji || "♡", item.x, item.y);
-    }
-
-    ctx.rest
+  ctx.rotate(((template.footer3Rotate || 0) * Math.PI) / 180);
+  ctx.font = `${template.footer3Size || 20}px "${template.footer3Font || "Georgia"}"`;
+  ctx.fillText(template.footer3 || "",     ctx.rest
