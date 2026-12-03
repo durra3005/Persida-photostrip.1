@@ -538,7 +538,35 @@ function drawStrip(ctx, sourcePhotos = capturedPhotos) {
     ctx.font = `bold ${template.footer1Size}px "${template.footer1Font}"`;
     ctx.fillText(template.footer1, 0, 0);
     ctx.restore();
+}
+    template.texts.forEach(item => {
+      ctx.save();
+      ctx.fillStyle = item.color;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.translate(item.x, item.y);
+      ctx.rotate((item.rotate || 0) * Math.PI / 180);
+      ctx.font = `${item.size}px "${item.font}"`;
+      ctx.fillText(item.text, 0, 0);
+      ctx.restore();
+    });
 
+    template.stickers.forEach((item, index) => {
+      ctx.save();
+      ctx.translate(item.x, item.y);
+      ctx.rotate((item.rotate || 0) * Math.PI / 180);
+      if (elementImages[index]) {
+        const s = item.size || 100;
+        ctx.drawImage(elementImages[index], -s/2, -s/2, s, s);
+      } else if (item.emoji) {
+        ctx.font = `${item.size}px Arial`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(item.emoji, 0, 0);
+      }
+      ctx.restore();
+    });
+}
     // FOOTER 2
     ctx.save();
     ctx.fillStyle = template.footer2Color;
@@ -549,7 +577,7 @@ function drawStrip(ctx, sourcePhotos = capturedPhotos) {
     ctx.font = `${template.footer2Size}px "${template.footer2Font}"`;
     ctx.fillText(template.footer2, 0, 0);
     ctx.restore();
-
+}
     // FOOTER 3
     ctx.save();
     ctx.fillStyle = template.footer3Color;
