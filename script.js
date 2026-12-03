@@ -507,21 +507,41 @@ function drawStrip(ctx, sourcePhotos = capturedPhotos) {
     drawPhotoInSlot(ctx, slot, index, sourcePhotos);
   });
 
-  // Footer
-  ctx.save();
-  ctx.textAlign = "center";
-  ctx.fillStyle = "#8f6a78";
+      // Footer
+    const centerX = STRIP_W / 2;
 
-  ctx.font = "bold 34px Georgia";
-  ctx.fillText(template.footer1 || "PERSIDA", STRIP_W / 2, 1490);
+    // FOOTER 1 — ROTATE + FONT + SIZE
+    ctx.save();
+    ctx.fillStyle = "#8f6a78";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.translate(centerX, 1490);
+    ctx.rotate(template.footer1Rotate * Math.PI / 180);
+    ctx.font = `bold ${template.footer1Size}px "${template.footer1Font}"`;
+    ctx.fillText(template.footer1, 0, 0);
+    ctx.restore();
 
-  ctx.font = "22px Georgia";
-  ctx.fillText(template.footer2 || "", STRIP_W / 2, 1540);
+    // FOOTER 2 — ROTATE + FONT + SIZE
+    ctx.save();
+    ctx.fillStyle = "#8f6a78";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.translate(centerX, 1540);
+    ctx.rotate(template.footer2Rotate * Math.PI / 180);
+    ctx.font = `${template.footer2Size}px "${template.footer2Font}"`;
+    ctx.fillText(template.footer2, 0, 0);
+    ctx.restore();
 
-  ctx.font = "20px Georgia";
-  ctx.fillText(template.footer3 || "", STRIP_W / 2, 1590);
-
-  ctx.restore();
+    // FOOTER 3 — ROTATE + FONT + SIZE
+    ctx.save();
+    ctx.fillStyle = "#8f6a78";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.translate(centerX, 1590);
+    ctx.rotate(template.footer3Rotate * Math.PI / 180);
+    ctx.font = `${template.footer3Size}px "${template.footer3Font}"`;
+    ctx.fillText(template.footer3, 0, 0);
+    ctx.restore();
 
   // Custom text
   (template.texts || []).forEach(item => {
