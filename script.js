@@ -848,7 +848,7 @@ function bindStudioControls() {
       size: Number($("newSize").value) || 42,
       color: $("newColor").value,
       x: STRIP_W / 2,
-      y: 1660 + template.texts.length * 45
+      y: 1660 + template.texts.length * 45,
       rotate: 0
     });
 
@@ -861,7 +861,7 @@ function bindStudioControls() {
       emoji: $("stickerChoice").value,
       x: 500,
       y: 1680 - template.stickers.length * 60,
-      size: 48
+      size: 48,
       rotate: 0
     });
 
@@ -882,7 +882,7 @@ function bindStudioControls() {
         imageData: data,
         x: STRIP_W / 2,
         y: 1680 - template.stickers.length * 60,
-        size: 100
+        size: 100,
         rotate: 0
       });
 
