@@ -1077,7 +1077,6 @@ function moveDrag(event) {
   const item = selectedDragItem.item;
 
   if (activeHandle === "move") {
-    // ✅ SEKARANG BOLEH GERAK KE SELURUH AREA — LUAR STRIP PUN BOLEH!
     item.x = Math.max(10, Math.min(STRIP_W - 10, x - dragOffset.x));
     item.y = Math.max(10, Math.min(STRIP_H - 10, y - dragOffset.y));
   }
