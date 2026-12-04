@@ -320,19 +320,19 @@ function roundedRectPath(ctx, x, y, w, h, radius) {
 }
 
 function coverImage(ctx, image, x, y, w, h) {
-  const sourceWidth = image.width;
-  const sourceHeight = image.height;
+  const sourceWidth =
+    image.videoWidth || image.naturalWidth || image.width;
+  const sourceHeight =
+    image.videoHeight || image.naturalHeight || image.height;
+
+  if (!sourceWidth || !sourceHeight) return;
 
   const scaleX = w / sourceWidth;
   const scaleY = h / sourceHeight;
-
-  // Kali ni kita pilih scale yang BESAR, bukan yang kecil
-  const scale = Math.max(scaleX, scaleY);
+  const scale = Math.max(scaleX, scaleY); // ✅ Penuhkan frame
 
   const dw = sourceWidth * scale;
   const dh = sourceHeight * scale;
-
-  // Ketengahkan dalam slot
   const dx = x + (w - dw) / 2;
   const dy = y + (h - dh) / 2;
 
@@ -1631,7 +1631,8 @@ async function createLiveVideo() {
         stripCtx.save();
 stripCtx.translate(slot.x + slot.w, slot.y);
 stripCtx.scale(-1, 1);
-coverImage(stripCtx, video, 0, 0, slot.w, slot.h);
+const pad = 8;
+coverImage(stripCtx, video, pad, pad, slot.w - pad*2, slot.h - pad*2);
 stripCtx.restore();
         stripCtx.filter = "none";
         stripCtx.restore();
@@ -1690,11 +1691,13 @@ stripCtx.restore();
 
   // Start every photo clip so they play simultaneously in the strip.
   videos.forEach(video => {
-    if (video) {
-      video.currentTime = 0;
-      video.play().catch(() => {});
-    }
-  });
+  if (video) {
+    video.muted = true;
+    video.loop = true;
+    video.currentTime = 0;
+    video.play().catch(err => console.warn("Video skipped:", err));
+  }
+});
 
   drawVideoFrame();
 
