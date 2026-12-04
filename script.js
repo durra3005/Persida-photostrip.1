@@ -1903,6 +1903,15 @@ async function initialise() {
   console.log("PERSIDA 12 Photobooth is ready.");
 }
 
+function getFilter() {
+  switch (template.photoFilter) {
+    case "soft": return "brightness(1.05) contrast(0.95) saturate(1.1)";
+    case "warm": return "sepia(0.15) saturate(1.2) brightness(1.02)";
+    case "bw": return "grayscale(1)";
+    case "vintage": return "sepia(0.25) contrast(0.9) brightness(1.05) saturate(0.85)";
+    default: return "none";
+  }
+}
 document.addEventListener("DOMContentLoaded", initialise)
 
 function exportAsStaticImage() {
