@@ -1402,10 +1402,10 @@ async function startPhotoSession() {
 
     await createFinalResults();
     openResult();
-  } catch (error) {
+    } catch (error) {
     console.error(error);
     $("cameraStatus").textContent =
-      "Something went wrong. Please try again.";
+      "Error: " + error.message;
     $("captureBtn").disabled = false;
   } finally {
     recording = false;
