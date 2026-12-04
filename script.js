@@ -333,21 +333,18 @@ function coverImage(ctx, image, x, y, w, h) {
     return;
   }
 
-  const scale = Math.max(
+  // ✅ Math.min = muat penuh, tak terpotong
+  const scale = Math.min(
     w / sourceWidth,
     h / sourceHeight
   );
 
-  const sw = w / scale;
-  const sh = h / scale;
-  const sx = (sourceWidth - sw) / 2;
-  const sy = (sourceHeight - sh) / 2;
+  const dw = sourceWidth * scale;
+  const dh = sourceHeight * scale;
+  const dx = x + (w - dw) / 2;
+  const dy = y + (h - dh) / 2;
 
-  ctx.drawImage(
-    image,
-    sx, sy, sw, sh,
-    x, y, w, h
-  );
+  ctx.drawImage(image, dx, dy, dw, dh);
 }
 
 /* ---------- BACKDROP DRAWING ---------- */
