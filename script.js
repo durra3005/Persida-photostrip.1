@@ -583,6 +583,73 @@ function drawStrip(ctx, sourcePhotos = capturedPhotos) {
   });
 }
 
+function drawFooterAndExtras(ctx) {
+  const centerX = STRIP_W / 2;
+
+  // Footer 1
+  ctx.save();
+  ctx.fillStyle = template.footer1Color;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.translate(centerX, 1490);
+  ctx.rotate((template.footer1Rotate || 0) * Math.PI / 180);
+  ctx.font = `bold ${template.footer1Size}px "${template.footer1Font}"`;
+  ctx.fillText(template.footer1, 0, 0);
+  ctx.restore();
+
+  // Footer 2
+  ctx.save();
+  ctx.fillStyle = template.footer2Color;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.translate(centerX, 1540);
+  ctx.rotate((template.footer2Rotate || 0) * Math.PI / 180);
+  ctx.font = `${template.footer2Size}px "${template.footer2Font}"`;
+  ctx.fillText(template.footer2, 0, 0);
+  ctx.restore();
+
+  // Footer 3
+  ctx.save();
+  ctx.fillStyle = template.footer3Color;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.translate(centerX, 1590);
+  ctx.rotate((template.footer3Rotate || 0) * Math.PI / 180);
+  ctx.font = `${template.footer3Size}px "${template.footer3Font}"`;
+  ctx.fillText(template.footer3, 0, 0);
+  ctx.restore();
+
+  // Teks tambahan pengguna
+  template.texts.forEach(item => {
+    ctx.save();
+    ctx.fillStyle = item.color;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.translate(item.x, item.y);
+    ctx.rotate((item.rotate || 0) * Math.PI / 180);
+    ctx.font = `${item.size}px "${item.font}"`;
+    ctx.fillText(item.text, 0, 0);
+    ctx.restore();
+  });
+
+  // Elemen / Sticker
+  template.stickers.forEach((item, index) => {
+    ctx.save();
+    ctx.translate(item.x, item.y);
+    ctx.rotate((item.rotate || 0) * Math.PI / 180);
+    if (elementImages[index]) {
+      const s = item.size || 100;
+      ctx.drawImage(elementImages[index], -s/2, -s/2, s, s);
+    } else if (item.emoji) {
+      ctx.font = `${item.size}px Arial`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(item.emoji, 0, 0);
+    }
+    ctx.restore();
+  });
+}
+
 /* ---------- STUDIO PREVIEW ---------- */
 
 function renderStudio() {
