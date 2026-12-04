@@ -1642,45 +1642,8 @@ stripCtx.restore();
       }
     });
 
-    // Footer and decorations remain visible in the moving video.
-    stripCtx.save();
-    stripCtx.textAlign = "center";
-    stripCtx.fillStyle = "#8f6a78";
-    stripCtx.font = "bold 34px Georgia";
-    stripCtx.fillText(template.footer1 || "PERSIDA", STRIP_W / 2, 1490);
-    stripCtx.font = "22px Georgia";
-    stripCtx.fillText(template.footer2 || "", STRIP_W / 2, 1540);
-    stripCtx.font = "20px Georgia";
-    stripCtx.fillText(template.footer3 || "", STRIP_W / 2, 1590);
-    stripCtx.restore();
-
-    template.texts.forEach(item => {
-      stripCtx.save();
-      stripCtx.fillStyle = item.color;
-      stripCtx.textAlign = "center";
-      stripCtx.font = `${item.size}px "${item.font}"`;
-      stripCtx.fillText(item.text, item.x, item.y);
-      stripCtx.restore();
-    });
-
-    template.stickers.forEach((item, index) => {
-      stripCtx.save();
-      if (elementImages[index]) {
-        stripCtx.drawImage(
-          elementImages[index],
-          item.x - item.size / 2,
-          item.y - item.size / 2,
-          item.size,
-          item.size
-        );
-      } else {
-        stripCtx.font = `${item.size}px Arial`;
-        stripCtx.textAlign = "center";
-        stripCtx.fillText(item.emoji || "♡", item.x, item.y);
-      }
-      stripCtx.restore();
-    });
-
+        drawFooterAndExtras(stripCtx);
+        
     ctx.save();
     ctx.shadowColor = "#00000035";
     ctx.shadowBlur = 24;
