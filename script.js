@@ -14,7 +14,7 @@ const OUTPUT_H = 1920;
 const STRIP_W = 600;
 const STRIP_H = 1800;
 const CAPTURE_SECONDS = 3;
-const LIVE_VIDEO_SECONDS = 0;
+const LIVE_VIDEO_SECONDS = 5;
 
 const $ = (id) => document.getElementById(id);
 
