@@ -319,28 +319,20 @@ function roundedRectPath(ctx, x, y, w, h, radius) {
   ctx.closePath();
 }
 
-
-
 function coverImage(ctx, image, x, y, w, h) {
-  const sourceWidth =
-    image.videoWidth || image.naturalWidth || image.width;
+  const sourceWidth = image.width;
+  const sourceHeight = image.height;
 
-  const sourceHeight =
-    image.videoHeight || image.naturalHeight || image.height;
+  const scaleX = w / sourceWidth;
+  const scaleY = h / sourceHeight;
 
-  if (!sourceWidth || !sourceHeight) {
-    console.warn("Image dimensions not ready.");
-    return;
-  }
-
-  // ✅ Math.min = muat penuh, tak terpotong
-  const scale = Math.min(
-    w / sourceWidth,
-    h / sourceHeight
-  );
+  // Kali ni kita pilih scale yang BESAR, bukan yang kecil
+  const scale = Math.max(scaleX, scaleY);
 
   const dw = sourceWidth * scale;
   const dh = sourceHeight * scale;
+
+  // Ketengahkan dalam slot
   const dx = x + (w - dw) / 2;
   const dy = y + (h - dh) / 2;
 
