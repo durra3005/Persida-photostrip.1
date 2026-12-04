@@ -1421,6 +1421,99 @@ async function canvasToBlob(canvas, type = "image/jpeg", quality = 0.94) {
   });
 }
 
+// ✅ FUNGSI BARU: Lukis keseluruhan gambar akhir
+function drawFinalComposition(ctx, photos) {
+  drawBackdrop(ctx, OUTPUT_W, OUTPUT_H);
+  
+  const stripHeight = OUTPUT_H * (template.zoom / 100) * 0.82;
+  const stripWidth = stripHeight / 3;
+  const stripX = (OUTPUT_W - stripWidth) / 2;
+  const stripY = (OUTPUT_H - stripHeight) / 2;
+
+  const stripCanvas = document.createElement("canvas");
+  stripCanvas.width = STRIP_W;
+  stripCanvas.height = STRIP_H;
+  const stripCtx = stripCanvas.getContext("2d");
+
+  stripCtx.fillStyle = template.stripColor;
+  stripCtx.fillRect(0, 0, STRIP_W, STRIP_H);
+
+  const slots = getSlots();
+  slots.forEach((slot, index) => {
+    drawPhotoInSlot(stripCtx, slot, index, photos);
+  });
+
+  // Footer 1
+  stripCtx.save();
+  stripCtx.fillStyle = template.footer1Color;
+  stripCtx.textAlign = "center";
+  stripCtx.textBaseline = "middle";
+  stripCtx.translate(STRIP_W / 2, 1490);
+  stripCtx.rotate((template.footer1Rotate || 0) * Math.PI / 180);
+  stripCtx.font = `bold ${template.footer1Size}px "${template.footer1Font}"`;
+  stripCtx.fillText(template.footer1, 0, 0);
+  stripCtx.restore();
+
+  // Footer 2
+  stripCtx.save();
+  stripCtx.fillStyle = template.footer2Color;
+  stripCtx.textAlign = "center";
+  stripCtx.textBaseline = "middle";
+  stripCtx.translate(STRIP_W / 2, 1540);
+  stripCtx.rotate((template.footer2Rotate || 0) * Math.PI / 180);
+  stripCtx.font = `${template.footer2Size}px "${template.footer2Font}"`;
+  stripCtx.fillText(template.footer2, 0, 0);
+  stripCtx.restore();
+
+  // Footer 3
+  stripCtx.save();
+  stripCtx.fillStyle = template.footer3Color;
+  stripCtx.textAlign = "center";
+  stripCtx.textBaseline = "middle";
+  stripCtx.translate(STRIP_W / 2, 1590);
+  stripCtx.rotate((template.footer3Rotate || 0) * Math.PI / 180);
+  stripCtx.font = `${template.footer3Size}px "${template.footer3Font}"`;
+  stripCtx.fillText(template.footer3, 0, 0);
+  stripCtx.restore();
+
+  // Teks tambahan pengguna
+  template.texts.forEach(item => {
+    stripCtx.save();
+    stripCtx.fillStyle = item.color;
+    stripCtx.textAlign = "center";
+    stripCtx.textBaseline = "middle";
+    stripCtx.translate(item.x, item.y);
+    stripCtx.rotate((item.rotate || 0) * Math.PI / 180);
+    stripCtx.font = `${item.size}px "${item.font}"`;
+    stripCtx.fillText(item.text, 0, 0);
+    stripCtx.restore();
+  });
+
+  // Elemen / Sticker
+  template.stickers.forEach((item, index) => {
+    stripCtx.save();
+    stripCtx.translate(item.x, item.y);
+    stripCtx.rotate((item.rotate || 0) * Math.PI / 180);
+    if (elementImages[index]) {
+      const s = item.size || 100;
+      stripCtx.drawImage(elementImages[index], -s/2, -s/2, s, s);
+    } else if (item.emoji) {
+      stripCtx.font = `${item.size}px Arial`;
+      stripCtx.textAlign = "center";
+      stripCtx.textBaseline = "middle";
+      stripCtx.fillText(item.emoji, 0, 0);
+    }
+    stripCtx.restore();
+  });
+
+  // Lukis strip ke canvas utama
+  ctx.save();
+  ctx.shadowColor = "#00000035";
+  ctx.shadowBlur = 24;
+  ctx.shadowOffsetY = 8;
+  ctx.drawImage(stripCanvas, stripX, stripY, stripWidth, stripHeight);
+  ctx.restore();
+}
 async function createStaticImage() {
   const canvas = document.createElement("canvas");
   canvas.width = OUTPUT_W;
