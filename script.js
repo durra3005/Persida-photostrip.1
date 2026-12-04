@@ -14,7 +14,7 @@ const OUTPUT_H = 1920;
 const STRIP_W = 600;
 const STRIP_H = 1800;
 const CAPTURE_SECONDS = 3;
-const LIVE_VIDEO_SECONDS = 5;
+const LIVE_VIDEO_SECONDS = 10;
 
 const $ = (id) => document.getElementById(id);
 
@@ -1254,11 +1254,15 @@ async function captureStill() {
   const sx = (sourceWidth - sw) / 2;
   const sy = (sourceHeight - sh) / 2;
 
-  ctx.drawImage(
-    video,
-    sx, sy, sw, sh,
-    0, 0, canvas.width, canvas.height
-  );
+  ctx.save();
+ctx.translate(canvas.width, 0);
+ctx.scale(-1, 1);
+ctx.drawImage(
+  video,
+  sx, sy, sw, sh,
+  0, 0, canvas.width, canvas.height
+);
+ctx.restore();
 
   const blob = await new Promise((resolve, reject) => {
     canvas.toBlob(result => {
@@ -1624,7 +1628,11 @@ async function createLiveVideo() {
         stripCtx.fillStyle = template.slots[index].color || "#f3e6e9";
         stripCtx.fillRect(slot.x, slot.y, slot.w, slot.h);
         stripCtx.filter = getFilter();
-        coverImage(stripCtx, video, slot.x, slot.y, slot.w, slot.h);
+        stripCtx.save();
+stripCtx.translate(slot.x + slot.w, slot.y);
+stripCtx.scale(-1, 1);
+coverImage(stripCtx, video, 0, 0, slot.w, slot.h);
+stripCtx.restore();
         stripCtx.filter = "none";
         stripCtx.restore();
         drawFrame(stripCtx, slot);
