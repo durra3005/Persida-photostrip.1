@@ -1251,6 +1251,10 @@ async function captureStill() {
 
   const ctx = canvas.getContext("2d");
 
+  // ❌ HAPUS: ctx.translate(canvas.width, 0);
+  // ❌ HAPUS: ctx.scale(-1, 1);
+  // Sekarang gambar TIDAK terbalik!
+
   const scale = Math.max(
     canvas.width / sourceWidth,
     canvas.height / sourceHeight
@@ -1260,9 +1264,6 @@ async function captureStill() {
   const sh = canvas.height / scale;
   const sx = (sourceWidth - sw) / 2;
   const sy = (sourceHeight - sh) / 2;
-
-  ctx.translate(canvas.width, 0);
-  ctx.scale(-1, 1);
 
   ctx.drawImage(
     video,
