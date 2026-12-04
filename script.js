@@ -7,7 +7,7 @@
 
 // Masukkan URL Google Apps Script Web App awak di sini.
 // QR upload tidak akan berfungsi sehingga URL backend sebenar dimasukkan.
-const APPS_SCRIPT_URL = "PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE";
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw_PNWW6mXJ62RNzgWoM-MYeUh3XQWIHhdQNp8cFgXU7T9sIn07WGb0Zlg9Kq6Y_-ieKg/exec";
 
 const OUTPUT_W = 1080;
 const OUTPUT_H = 1920;
