@@ -1278,7 +1278,6 @@ async function countdown(seconds) {
 
 /* ---------- CAPTURE STILL PHOTO ---------- */
 
-
 async function captureStill() {
   const video = $("cameraVideo");
 
@@ -1292,7 +1291,6 @@ async function captureStill() {
         () => reject(new Error("Camera frame timeout.")),
         5000
       );
-
       video.addEventListener("loadeddata", () => {
         clearTimeout(timeout);
         resolve();
@@ -1307,42 +1305,34 @@ async function captureStill() {
     throw new Error("Camera frame is empty.");
   }
 
-  // ✅ Untuk skrin resolusi tinggi — elak kabur
-const scale = window.devicePixelRatio || 1;
-canvas.width = 1080 * scale;
-canvas.height = 810 * scale;
-const ctx = canvas.getContext("2d");
-ctx.scale(scale, scale);
-
-// ✅ Tambah kualiti lukisan
-ctx.imageSmoothingEnabled = true;
-ctx.imageSmoothingQuality = "high";
-
+  const canvas = document.createElement("canvas");
+  const scale = window.devicePixelRatio || 1;
+  canvas.width = 1080;
+  canvas.height = 810;
   const ctx = canvas.getContext("2d");
+  
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
 
-  // ❌ HAPUS: ctx.translate(canvas.width, 0);
-  // ❌ HAPUS: ctx.scale(-1, 1);
-  // Sekarang gambar TIDAK terbalik!
-
-  const scale = Math.max(
+  const scaleRatio = Math.max(
     canvas.width / sourceWidth,
     canvas.height / sourceHeight
   );
 
-  const sw = canvas.width / scale;
-  const sh = canvas.height / scale;
+  const sw = canvas.width / scaleRatio;
+  const sh = canvas.height / scaleRatio;
   const sx = (sourceWidth - sw) / 2;
   const sy = (sourceHeight - sh) / 2;
 
   ctx.save();
-ctx.translate(canvas.width, 0);
-ctx.scale(-1, 1);
-ctx.drawImage(
-  video,
-  sx, sy, sw, sh,
-  0, 0, canvas.width, canvas.height
-);
-ctx.restore();
+  ctx.translate(canvas.width, 0);
+  ctx.scale(-1, 1);
+  ctx.drawImage(
+    video,
+    sx, sy, sw, sh,
+    0, 0, canvas.width, canvas.height
+  );
+  ctx.restore();
 
   const blob = await new Promise((resolve, reject) => {
     canvas.toBlob(result => {
@@ -1353,14 +1343,13 @@ ctx.restore();
 
   const url = URL.createObjectURL(blob);
   const image = new Image();
-
   await new Promise((resolve, reject) => {
     image.onload = resolve;
     image.onerror = reject;
     image.src = url;
   });
-
   URL.revokeObjectURL(url);
+  
   return image;
 }
 
