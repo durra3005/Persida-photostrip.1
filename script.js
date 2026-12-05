@@ -935,7 +935,7 @@ function bindStudioControls() {
     renderStudio();
   });
 
-  $($("elementUpload").addEventListener("change", async event => {
+  $("elementUpload").addEventListener("change", async event => {
   const files = event.target.files;
   if (!files || files.length === 0) return;
 
