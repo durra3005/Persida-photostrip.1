@@ -9,10 +9,10 @@
 // QR upload tidak akan berfungsi sehingga URL backend sebenar dimasukkan.
 const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw_PNWW6mXJ62RNzgWoM-MYeUh3XQWIHhdQNp8cFgXU7T9sIn07WGb0Zlg9Kq6Y_-ieKg/exec";
 
-const OUTPUT_W = 1440;
-const OUTPUT_H = 2560;
-const STRIP_W = 800;
-const STRIP_H = 2400;
+const OUTPUT_W = 1080;
+const OUTPUT_H = 1920;
+const STRIP_W = 600;
+const STRIP_H = 1800;
 const CAPTURE_SECONDS = 3;
 const LIVE_VIDEO_SECONDS = 10;
 
@@ -1213,14 +1213,13 @@ async function startCamera() {
 
   try {
     cameraStream = await navigator.mediaDevices.getUserMedia({
-  audio: false,
-  video: {
-    facingMode: "user",
-    width: { ideal: 1920, min: 1280 },
-    height: { ideal: 1440, min: 720 },
-    aspectRatio: { ideal: 4/3 }
-  }
-});
+      audio: false,
+      video: {
+        facingMode: "user",
+        width: { ideal: 1280 },
+        height: { ideal: 960 }
+      }
+    });
 
     video.setAttribute("autoplay", "");
     video.setAttribute("playsinline", "");
@@ -1278,6 +1277,7 @@ async function countdown(seconds) {
 
 /* ---------- CAPTURE STILL PHOTO ---------- */
 
+
 async function captureStill() {
   const video = $("cameraVideo");
 
@@ -1291,6 +1291,7 @@ async function captureStill() {
         () => reject(new Error("Camera frame timeout.")),
         5000
       );
+
       video.addEventListener("loadeddata", () => {
         clearTimeout(timeout);
         resolve();
@@ -1306,50 +1307,52 @@ async function captureStill() {
   }
 
   const canvas = document.createElement("canvas");
-  const scale = window.devicePixelRatio || 1;
   canvas.width = 1080;
   canvas.height = 810;
-  const ctx = canvas.getContext("2d");
-  
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = "high";
 
-  const scaleRatio = Math.max(
+  const ctx = canvas.getContext("2d");
+
+  // ❌ HAPUS: ctx.translate(canvas.width, 0);
+  // ❌ HAPUS: ctx.scale(-1, 1);
+  // Sekarang gambar TIDAK terbalik!
+
+  const scale = Math.max(
     canvas.width / sourceWidth,
     canvas.height / sourceHeight
   );
 
-  const sw = canvas.width / scaleRatio;
-  const sh = canvas.height / scaleRatio;
+  const sw = canvas.width / scale;
+  const sh = canvas.height / scale;
   const sx = (sourceWidth - sw) / 2;
   const sy = (sourceHeight - sh) / 2;
 
   ctx.save();
-  ctx.translate(canvas.width, 0);
-  ctx.scale(-1, 1);
-  ctx.drawImage(
-    video,
-    sx, sy, sw, sh,
-    0, 0, canvas.width, canvas.height
-  );
-  ctx.restore();
+ctx.translate(canvas.width, 0);
+ctx.scale(-1, 1);
+ctx.drawImage(
+  video,
+  sx, sy, sw, sh,
+  0, 0, canvas.width, canvas.height
+);
+ctx.restore();
 
   const blob = await new Promise((resolve, reject) => {
     canvas.toBlob(result => {
       if (result) resolve(result);
       else reject(new Error("Photo creation failed."));
-    }, "image/jpeg", 0.96);
+    }, "image/jpeg", 0.92);
   });
 
   const url = URL.createObjectURL(blob);
   const image = new Image();
+
   await new Promise((resolve, reject) => {
     image.onload = resolve;
     image.onerror = reject;
     image.src = url;
   });
+
   URL.revokeObjectURL(url);
-  
   return image;
 }
 
@@ -1677,8 +1680,6 @@ async function createLiveVideo() {
     stripCanvas.height = STRIP_H;
 
     const stripCtx = stripCanvas.getContext("2d");
-       stripCtx.imageSmoothingEnabled = true;
-    stripCtx.imageSmoothingQuality = "high";
     stripCtx.fillStyle = template.stripColor;
     stripCtx.fillRect(0, 0, STRIP_W, STRIP_H);
 
