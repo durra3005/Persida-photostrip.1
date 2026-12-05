@@ -1491,7 +1491,7 @@ async function canvasToBlob(canvas, type = "image/jpeg", quality = 0.94) {
 function drawFinalComposition(ctx, photos) {
   drawBackdrop(ctx, OUTPUT_W, OUTPUT_H);
   
-  const stripHeight = OUTPUT_H * (template.zoom / 100) * 0.82;
+  const stripHeight = OUTPUT_H * (template.zoom / 100) * 0.95;
   const stripWidth = stripHeight / 3;
   const stripX = (OUTPUT_W - stripWidth) / 2;
   const stripY = (OUTPUT_H - stripHeight) / 2;
@@ -1670,7 +1670,7 @@ async function createLiveVideo() {
   function drawVideoFrame() {
     drawBackdrop(ctx, OUTPUT_W, OUTPUT_H);
 
-    const stripHeight = OUTPUT_H * (template.zoom / 100) * 0.82;
+    const stripHeight = OUTPUT_H * (template.zoom / 100) * 0.95;
     const stripWidth = stripHeight / 3;
     const stripX = (OUTPUT_W - stripWidth) / 2;
     const stripY = (OUTPUT_H - stripHeight) / 2;
