@@ -935,10 +935,13 @@ function bindStudioControls() {
     renderStudio();
   });
 
-  $("elementUpload").addEventListener("change", async event => {
-    const file = event.target.files[0];
-    if (!file) return;
+  $($("elementUpload").addEventListener("change", async event => {
+  const files = event.target.files;
+  if (!files || files.length === 0) return;
 
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i];
+    
     try {
       const data = await fileToDataURL(file);
       const image = await loadImage(data);
@@ -946,19 +949,21 @@ function bindStudioControls() {
       template.stickers.push({
         emoji: "",
         imageData: data,
-        x: STRIP_W / 2,
-        y: 1680 - template.stickers.length * 60,
+        x: STRIP_W / 2 + (i % 2 === 0 ? -30 : 30),
+        y: 1550 + Math.floor(i / 2) * 110,
         size: 100,
         rotate: 0
       });
 
       elementImages.push(image);
-      renderStudio();
-      event.target.value = "";
     } catch (error) {
-      alert("Unable to load element image.");
+      alert("Unable to load: " + file.name);
     }
-  });
+  }
+
+  renderStudio();
+  event.target.value = "";
+});
 
   $("refreshPreviewBtn").addEventListener("click", () => {
     readStudioControls();
