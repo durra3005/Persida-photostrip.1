@@ -9,10 +9,10 @@
 // QR upload tidak akan berfungsi sehingga URL backend sebenar dimasukkan.
 const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw_PNWW6mXJ62RNzgWoM-MYeUh3XQWIHhdQNp8cFgXU7T9sIn07WGb0Zlg9Kq6Y_-ieKg/exec";
 
-const OUTPUT_W = 1080;
-const OUTPUT_H = 1920;
-const STRIP_W = 600;
-const STRIP_H = 1800;
+const OUTPUT_W = 1440;
+const OUTPUT_H = 2560;
+const STRIP_W = 800;
+const STRIP_H = 2400;
 const CAPTURE_SECONDS = 3;
 const LIVE_VIDEO_SECONDS = 10;
 
@@ -1213,13 +1213,14 @@ async function startCamera() {
 
   try {
     cameraStream = await navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: {
-        facingMode: "user",
-        width: { ideal: 1280 },
-        height: { ideal: 960 }
-      }
-    });
+  audio: false,
+  video: {
+    facingMode: "user",
+    width: { ideal: 1920, min: 1280 },
+    height: { ideal: 1440, min: 720 },
+    aspectRatio: { ideal: 4/3 }
+  }
+});
 
     video.setAttribute("autoplay", "");
     video.setAttribute("playsinline", "");
@@ -1306,9 +1307,16 @@ async function captureStill() {
     throw new Error("Camera frame is empty.");
   }
 
-  const canvas = document.createElement("canvas");
-  canvas.width = 1080;
-  canvas.height = 810;
+  // ✅ Untuk skrin resolusi tinggi — elak kabur
+const scale = window.devicePixelRatio || 1;
+canvas.width = 1080 * scale;
+canvas.height = 810 * scale;
+const ctx = canvas.getContext("2d");
+ctx.scale(scale, scale);
+
+// ✅ Tambah kualiti lukisan
+ctx.imageSmoothingEnabled = true;
+ctx.imageSmoothingQuality = "high";
 
   const ctx = canvas.getContext("2d");
 
@@ -1340,7 +1348,7 @@ ctx.restore();
     canvas.toBlob(result => {
       if (result) resolve(result);
       else reject(new Error("Photo creation failed."));
-    }, "image/jpeg", 0.92);
+    }, "image/jpeg", 0.96);
   });
 
   const url = URL.createObjectURL(blob);
@@ -1680,6 +1688,8 @@ async function createLiveVideo() {
     stripCanvas.height = STRIP_H;
 
     const stripCtx = stripCanvas.getContext("2d");
+       stripCtx.imageSmoothingEnabled = true;
+    stripCtx.imageSmoothingQuality = "high";
     stripCtx.fillStyle = template.stripColor;
     stripCtx.fillRect(0, 0, STRIP_W, STRIP_H);
 
