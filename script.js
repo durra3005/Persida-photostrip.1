@@ -67,7 +67,7 @@ function createDefaultTemplate() {
     backdropData: "",
     zoom: 70,
 
-    // ✅ Footer settings
+    // ✅ Footer settings — asal awak
     footer1: "PERSIDA",
     footer1Size: 34,
     footer1Rotate: 0,
@@ -87,7 +87,23 @@ function createDefaultTemplate() {
     footer3Color: "#8f6a78",
 
     texts: [],
-    stickers: [],
+    
+    // ✅ KEDUDUKAN ELEMEN KEKAL DI SINI
+    stickers: [
+      // Rama-rama atas kanan
+      { name: "butterfly1", x: 520, y: 130, size: 45, rotate: 0 },
+      // Rama-rama tengah kanan
+      { name: "butterfly2", x: 530, y: 580, size: 40, rotate: 0 },
+      // Bunga lili kiri
+      { name: "lily", x: 160, y: 900, size: 90, rotate: 0 },
+      // Rama-rama bawah kiri
+      { name: "butterfly3", x: 220, y: 1870, size: 55, rotate: 0 },
+      // Bunga kanan
+      { name: "flower", x: 580, y: 1000, size: 160, rotate: 0 },
+      // Rumput bawah
+      { name: "grass", x: 400, y: 2000, size: 700, rotate: 0 }
+    ],
+    
     slots: []
   };
 }
