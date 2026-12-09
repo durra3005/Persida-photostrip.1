@@ -1873,7 +1873,7 @@ function blobToBase64(blob) {
 async function uploadToGallery() {
   if (
     !APPS_SCRIPT_URL ||
-    APPS_SCRIPT_URL.includes("PASTE_YOUR")
+    APPS_SCRIPT_URL.includes("https://script.google.com/macros/s/AKfycbw_PNWW6mXJ62RNzgWoM-MYeUh3XQWIHhdQNp8cFgXU7T9sIn07WGb0Zlg9Kq6Y_-ieKg/exec")
   ) {
     alert(
       "Please add your Google Apps Script Web App URL in script.js before uploading and generating a QR code."
